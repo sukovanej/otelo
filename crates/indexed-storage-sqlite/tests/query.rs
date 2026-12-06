@@ -1066,7 +1066,7 @@ fn an_indexed_attribute_has_an_index_on_its_table() {
 fn a_query_stops_at_the_time_limit() {
     let fixture = Fixture::new();
     let reader = fixture.reader_around_midnight();
-    reader.set_time_limit(Duration::from_millis(50)).unwrap();
+    reader.set_time_limit(Duration::from_millis(50));
     let error = reader
         .connection()
         .query_row(

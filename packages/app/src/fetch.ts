@@ -3,7 +3,6 @@ import {
   type InfiniteData,
   type Query,
   type QueryClient,
-  replaceEqualDeep,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
@@ -41,33 +40,25 @@ export function createFetch<K, T>(
   fetcher: (key: K, signal: AbortSignal) => Promise<T>,
   live: Accessor<boolean> = () => false,
 ): ReplaceableFetchState<T> {
-  const queryClient = useQueryClient();
-  const requestKeyByContent = memoizeKeyByContent(key);
-  const query = useQuery(() => {
-    const requestKey = requestKeyByContent();
-    return {
-      queryKey: [queryName, requestKey],
-      queryFn: ({ signal }) => fetcher(requestKey, signal),
-      // A frozen answer goes to the store whole; sharing parts of the last one
-      // would hand it new containers that are not frozen.
-      structuralSharing: (oldData: unknown, newData: unknown) =>
-        Object.isFrozen(newData) ? newData : replaceEqualDeep(oldData, newData),
-      refetchInterval: live() ? LIVE_RELOAD_MS : false,
-      refetchOnMount: isOnlyReaderOfKey,
-    };
-  });
-  const answered = createMemo((wasAnswered) => wasAnswered === true || query.isSuccess);
-  const updatedAt = createMemo<Date | undefined>((previous) =>
-    query.dataUpdatedAt === 0 ? previous : new Date(query.dataUpdatedAt),
-  );
-  return {
-    data: () => (answered() ? query.data : undefined),
-    errorMessage: () => (!answered() || query.isRefetchError ? query.error?.message : undefined),
-    loading: () => query.isFetching || isPending(() => query.data),
-    updatedAt,
-    reload: () => void query.refetch(),
-    replaceData: (data) => queryClient.setQueryData([queryName, requestKeyByContent()], data),
+  return createSelectedFetch(queryName, key, fetcher, live, (answer) => answer);
+}
+
+// The store of a query tracks each value of its answer. A whole answer reaches the store
+// inside a function, which no store looks into, so a reader of many of its values, such as
+// a chart, subscribes to the answer once and not to each value.
+export function createWholeFetch<K, T>(
+  queryName: string,
+  key: Accessor<K>,
+  fetcher: (key: K, signal: AbortSignal) => Promise<T>,
+  live: Accessor<boolean> = () => false,
+): ReplaceableFetchState<T> {
+  let carried: { readonly answer: T; readonly carrier: () => T } | undefined;
+  const carryWhole = (answer: T) => {
+    if (carried?.answer !== answer) carried = { answer, carrier: () => answer };
+    return carried.carrier;
   };
+  const fetched = createSelectedFetch(queryName, key, fetcher, live, carryWhole);
+  return { ...fetched, data: () => fetched.data()?.() };
 }
 
 export function createPagedFetch<K, T>(
@@ -145,14 +136,37 @@ export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-// A frozen answer stays out of the store of its query, so a reader of many of
-// its values, such as a chart, subscribes to the answer once and not to each value.
-export function freezeDeeply<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) freezeDeeply(child);
-    Object.freeze(value);
-  }
-  return value;
+function createSelectedFetch<K, T, S>(
+  queryName: string,
+  key: Accessor<K>,
+  fetcher: (key: K, signal: AbortSignal) => Promise<T>,
+  live: Accessor<boolean>,
+  select: (answer: T) => S,
+): FetchState<S> & Pick<ReplaceableFetchState<T>, "replaceData"> {
+  const queryClient = useQueryClient();
+  const requestKeyByContent = memoizeKeyByContent(key);
+  const query = useQuery(() => {
+    const requestKey = requestKeyByContent();
+    return {
+      queryKey: [queryName, requestKey],
+      queryFn: ({ signal }) => fetcher(requestKey, signal),
+      select,
+      refetchInterval: live() ? LIVE_RELOAD_MS : false,
+      refetchOnMount: isOnlyReaderOfKey,
+    };
+  });
+  const answered = createMemo((wasAnswered) => wasAnswered === true || query.isSuccess);
+  const updatedAt = createMemo<Date | undefined>((previous) =>
+    query.dataUpdatedAt === 0 ? previous : new Date(query.dataUpdatedAt),
+  );
+  return {
+    data: () => (answered() ? query.data : undefined),
+    errorMessage: () => (!answered() || query.isRefetchError ? query.error?.message : undefined),
+    loading: () => query.isFetching || isPending(() => query.data),
+    updatedAt,
+    reload: () => void query.refetch(),
+    replaceData: (data) => queryClient.setQueryData([queryName, requestKeyByContent()], data),
+  };
 }
 
 function memoizeKeyByContent<K>(key: Accessor<K>): Accessor<K> {

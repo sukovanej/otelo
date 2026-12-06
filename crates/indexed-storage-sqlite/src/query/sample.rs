@@ -220,7 +220,7 @@ pub fn sample_records(
             rowids.push(SampledRowid(row.get(0)?));
             Ok(ControlFlow::Continue(()))
         })
-    })?;
+    });
     Ok(match scanned {
         Ok(()) if rowids.len() < MAX_SAMPLED_RECORDS => RecordSample::EveryMatch(rowids),
         Ok(()) => RecordSample::NewestMatches(rowids),
@@ -475,7 +475,7 @@ pub fn read_whether_range_has_column(
     );
     let found = reader.run_within_completion_time_budget(|| {
         reader.collect_rows(&sql, &where_clause, |row| Ok(row.get::<_, bool>(0)?))
-    })?;
+    });
     match found {
         Ok(found) => Ok(found.first().copied().unwrap_or(false)),
         Err(error) if timed_out(&error) => Ok(true),

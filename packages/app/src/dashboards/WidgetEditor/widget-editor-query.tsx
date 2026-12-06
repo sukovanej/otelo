@@ -5,11 +5,11 @@ import { QueryInput, Select, type SelectOption, Tabs } from "@otelo/ui";
 
 import { ApiContext } from "../../api";
 import { fieldLabel } from "../../classes";
-import { createFetch, freezeDeeply } from "../../fetch";
+import { createWholeFetch } from "../../fetch";
 import { highlightQuery } from "../../highlight";
 import { listGroupingOptions, summarizeMetricNames } from "../../metrics/metric";
 import { quoteString } from "../../query";
-import { createRangeFetch, type RangeState } from "../../services/range";
+import { createWholeRangeFetch, type RangeState } from "../../services/range";
 import {
   changeQuerySignal,
   listCatalogGroupingOptions,
@@ -49,19 +49,19 @@ export default function WidgetEditorQuery(props: WidgetEditorQueryProps) {
     const shownQuery = query();
     return shownQuery.signal === "spans" ? shownQuery : undefined;
   };
-  const fetchedMetrics = createRangeFetch(
+  const fetchedMetrics = createWholeRangeFetch(
     props.range,
     "dashboard-metric-names",
     () => ({ signal: query().signal }),
     ({ signal, since, until }, abortSignal) =>
       signal === "metrics"
-        ? api.getMetrics({ since, until, limit: 10_000 }, abortSignal).then(freezeDeeply)
+        ? api.getMetrics({ since, until, limit: 10_000 }, abortSignal)
         : Promise.resolve(null),
   );
-  const fetchedAttributeKeys = createFetch(
+  const fetchedAttributeKeys = createWholeFetch(
     "dashboard-attribute-keys",
     () => ({ signal: query().signal }),
-    ({ signal }, abortSignal) => api.getAttributeKeys(signal, abortSignal).then(freezeDeeply),
+    ({ signal }, abortSignal) => api.getAttributeKeys(signal, abortSignal),
   );
   const metricNameOptions = createMemo(() =>
     summarizeMetricNames(fetchedMetrics.data()?.series ?? []).map((metric) => ({

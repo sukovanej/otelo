@@ -3,7 +3,7 @@ import type { Accessor } from "solid-js";
 
 import { toQueryString } from "@otelo/api";
 
-import { createFetch, type FetchState } from "../fetch";
+import { createFetch, createWholeFetch, type FetchState } from "../fetch";
 import { DEFAULT_SINCE } from "../list";
 
 export interface RangeState {
@@ -57,10 +57,18 @@ export function createRangeFetch<K, T>(
   key: Accessor<K>,
   fetcher: (key: K & RangeBounds, signal: AbortSignal) => Promise<T>,
 ): FetchState<T> {
-  return createFetch(
-    queryName,
-    () => ({ ...key(), since: range.since(), until: range.until() }),
-    fetcher,
-    range.live,
-  );
+  return createFetch(queryName, addRangeBounds(range, key), fetcher, range.live);
+}
+
+export function createWholeRangeFetch<K, T>(
+  range: LiveRange,
+  queryName: string,
+  key: Accessor<K>,
+  fetcher: (key: K & RangeBounds, signal: AbortSignal) => Promise<T>,
+): FetchState<T> {
+  return createWholeFetch(queryName, addRangeBounds(range, key), fetcher, range.live);
+}
+
+function addRangeBounds<K>(range: LiveRange, key: Accessor<K>): Accessor<K & RangeBounds> {
+  return () => ({ ...key(), since: range.since(), until: range.until() });
 }
