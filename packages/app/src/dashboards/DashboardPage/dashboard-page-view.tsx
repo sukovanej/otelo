@@ -11,7 +11,6 @@ import {
   latest,
   onSettled,
   Show,
-  snapshot,
   untrack,
   useContext,
 } from "solid-js";
@@ -29,7 +28,7 @@ import {
 
 import { ApiContext } from "../../api";
 import { inlineField, link, pageContent } from "../../classes";
-import { createFetch, describeError, freezeDeeply } from "../../fetch";
+import { createWholeFetch, describeError } from "../../fetch";
 import FetchErrorBoundary from "../../FetchErrorBoundary";
 import LiveToggle from "../../LiveToggle";
 import PageBar from "../../PageBar";
@@ -75,15 +74,12 @@ export default function DashboardPageView(props: DashboardPageViewProps) {
   const location = useLocation();
   const range = useRange();
   const isNewDashboard = untrack(() => isNewDashboardState(location.state));
-  const fetched = createFetch(
+  const fetched = createWholeFetch(
     "dashboard",
     () => ({ id: props.id }),
-    ({ id }, signal) => api.getDashboard(id, signal).then(freezeDeeply),
+    ({ id }, signal) => api.getDashboard(id, signal),
   );
-  const savedDefinition = createMemo(() => {
-    const saved = fetched.data();
-    return saved && snapshot(saved.definition);
-  });
+  const savedDefinition = createMemo(() => fetched.data()?.definition);
   // The page edits its own copy, so a refetch never takes back a change that
   // is not saved yet. A refetch with no change pending replaces the copy.
   const [draft, setDraft] = createSignal<DashboardDraft | undefined>((previous) => {
@@ -121,7 +117,7 @@ export default function DashboardPageView(props: DashboardPageViewProps) {
     runAction("save", async () => {
       const sent = definition();
       if (!sent) return;
-      const answer = freezeDeeply(await api.replaceDashboard(props.id, sent));
+      const answer = await api.replaceDashboard(props.id, sent);
       setDraft((current) => current && { saved: sent, edited: current.edited });
       fetched.replaceData(answer);
     });

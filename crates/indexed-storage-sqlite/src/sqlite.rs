@@ -156,7 +156,7 @@ impl Storage for Sqlite {
 
     fn open_range(&self, range: TimeRange, time_limit: Duration) -> Result<Box<dyn RangeQueries>> {
         let mut reader = Reader::open(&self.config.directory, range)?;
-        reader.set_time_limit(time_limit)?;
+        reader.set_time_limit(time_limit);
         reader.set_indexed_attributes(self.config.indexes.attributes());
         reader.share_completion_cache(Arc::clone(&self.completion_cache));
         reader.share_span_summary_key_cache(Arc::clone(&self.span_summary_key_cache));

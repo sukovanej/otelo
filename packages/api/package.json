@@ -7,8 +7,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
-    "openapi-typescript": "catalog:",
-    "typescript": "npm:typescript@^5.9.3",
+    "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

@@ -20,7 +20,7 @@ impl HostIdentity {
     #[must_use]
     pub fn read_from_this_machine() -> Self {
         Self {
-            name: sysinfo::System::host_name(),
+            name: sysinfo::System::host_name().ok(),
             id: if cfg!(target_os = "macos") {
                 read_platform_uuid()
             } else {

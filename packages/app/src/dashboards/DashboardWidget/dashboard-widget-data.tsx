@@ -6,8 +6,8 @@ import { Callout } from "@otelo/ui";
 import { ChartPanel, Panel } from "@otelo/viz";
 
 import { ApiContext } from "../../api";
-import { describeError, freezeDeeply } from "../../fetch";
-import { createRangeFetch, type RangeState } from "../../services/range";
+import { describeError } from "../../fetch";
+import { createWholeRangeFetch, type RangeState } from "../../services/range";
 import DashboardWidgetSkeleton from "../DashboardWidgetSkeleton";
 import { type FetchedDisplay, fetchWidgetData, type WidgetData } from "../fetch-widget";
 import type { MeasuredChart } from "../measure";
@@ -26,12 +26,11 @@ interface DashboardWidgetDataProps {
 
 export default function DashboardWidgetData(props: DashboardWidgetDataProps) {
   const api = useContext(ApiContext);
-  const fetched = createRangeFetch(
+  const fetched = createWholeRangeFetch(
     props.range,
     "dashboard-widget",
     () => ({ display: props.display }),
-    ({ display, since, until }, signal) =>
-      fetchWidgetData(api, display, { since, until }, signal).then(freezeDeeply),
+    ({ display, since, until }, signal) => fetchWidgetData(api, display, { since, until }, signal),
   );
   const title = () => describeWidgetTitle(props.widget);
   const chartKind = () =>

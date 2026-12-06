@@ -181,11 +181,7 @@ pub fn map_metrics_request(request: ExportMetricsServiceRequest) -> MappedExport
 }
 
 fn empty_records_for_resource(resource: Option<OtlpResource>) -> Records {
-    let attributes = map_attributes(
-        resource
-            .map(|resource| resource.attributes)
-            .unwrap_or_default(),
-    );
+    let attributes = map_attributes(resource.map_or_default(|resource| resource.attributes));
     let service = match attributes.get("service.name") {
         Some(AttributeValue::String(name)) if !name.is_empty() => name.clone(),
         _ => UNKNOWN_SERVICE_NAME.into(),

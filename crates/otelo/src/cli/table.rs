@@ -84,7 +84,7 @@ fn flatten_to_one_line(text: &str) -> String {
 #[must_use]
 pub fn format_utc_time(timestamp: Timestamp) -> String {
     timestamp
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .strftime("%Y-%m-%d %H:%M:%S%.3f")
         .to_string()
 }

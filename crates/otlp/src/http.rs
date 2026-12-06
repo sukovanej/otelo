@@ -84,8 +84,7 @@ impl BodyFormat {
             .get(CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.split(';').next())
-            .map(str::trim)
-            .unwrap_or_default();
+            .map_or_default(str::trim);
         [Self::Protobuf, Self::Json]
             .into_iter()
             .find(|format| media_type.eq_ignore_ascii_case(format.content_type()))

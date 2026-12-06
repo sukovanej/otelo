@@ -23,13 +23,13 @@ pub struct MachineReader {
 
 impl MachineReader {
     pub fn new() -> anyhow::Result<Self> {
-        let mut system = System::new();
+        let mut system = System::new().context("read the CPU and the memory")?;
         // A share of the CPU is the change between two readings, and this is the first.
         system.refresh_cpu_usage();
         Ok(Self {
             system,
-            disks: Disks::new(),
-            networks: Networks::new(),
+            disks: Disks::new().context("read the filesystems")?,
+            networks: Networks::new().context("read the network interfaces")?,
             linux_files: LinuxFiles::at_system_paths(),
             otelo_pid: sysinfo::get_current_pid()
                 .map_err(|error| anyhow::anyhow!("find the PID of this process: {error}"))?,
@@ -59,7 +59,7 @@ impl MachineReader {
         let otelo_process = self
             .read_usage_of_this_process()
             .context("read the CPU time and the memory of this process")?;
-        let load_average = System::load_average();
+        let load_average = System::load_average().context("read the load average")?;
         Ok(Snapshot {
             cpu,
             load_average: LoadAverage {
@@ -148,7 +148,6 @@ impl MachineReader {
     fn read_filesystems(&mut self) -> Vec<Filesystem> {
         self.disks.refresh(true);
         self.disks
-            .list()
             .iter()
             .map(|disk| Filesystem {
                 device: disk.name().to_string_lossy().into_owned(),
@@ -163,10 +162,9 @@ impl MachineReader {
     fn read_interfaces(&mut self) -> Vec<Interface> {
         self.networks.refresh(true);
         self.networks
-            .list()
             .iter()
             .map(|(name, interface_data)| Interface {
-                name: name.clone(),
+                name: name.to_string_lossy().into_owned(),
                 received_bytes: interface_data.total_received(),
                 transmitted_bytes: interface_data.total_transmitted(),
             })

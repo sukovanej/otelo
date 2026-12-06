@@ -477,8 +477,7 @@ fn list_values_written_in_open_list(tokens: &[Token]) -> Vec<String> {
         .iter()
         .rposition(|token| token.token_type == TokenType::OpenParen);
     open_paren_index
-        .map(|index| &tokens[index + 1..])
-        .unwrap_or_default()
+        .map_or_default(|index| &tokens[index + 1..])
         .iter()
         .filter_map(|token| value_of_token(&token.token_type))
         .map(|value| lowercase_unquoted_text(&value))

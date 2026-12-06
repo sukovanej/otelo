@@ -74,8 +74,8 @@ interface FollowingToken {
 
 ## Solid 2
 
-The UI runs on Solid 2, a release candidate newer than your training, so code written from
-memory comes out as Solid 1. Look an API up at https://v2.solidjs.com before you use it.
+The UI runs on Solid 2, newer than your training, so code written from memory comes out as
+Solid 1. Look an API up at https://v2.solidjs.com before you use it.
 
 - **Writes are staged.** A setter commits on the next microtask. A read right after it
   returns the old value, and the DOM still shows the old state. A handler that focuses,
@@ -112,6 +112,11 @@ memory comes out as Solid 1. Look an API up at https://v2.solidjs.com before you
 - **Fetched rows are a store a reload merges into by position**, since the daemon's rows
   carry no `id`. A row kept past the next answer turns into whatever record lands at its
   index, so a selection keeps `snapshot(row)`, as `TracesPage` does.
+- **An answer read as one value goes through `createWholeFetch`** or
+  `createWholeRangeFetch`. The store of `createFetch` tracks each value of an answer, so a
+  chart over thousands of points subscribes to every one of them. The whole fetch hands
+  the answer to the store inside a function, which no store looks into, and its readers
+  re-run once per answer. Freezing an answer does not keep it out of the store.
 - **A list of objects a memo builds anew** goes through `<For keyed={false}>`, or keyed
   by a stable field, as `Table` keys rows by `rowKey`. Keyed by identity, every refresh
   throws away and rebuilds each row. A list that can come from a `latest()` value has a key
