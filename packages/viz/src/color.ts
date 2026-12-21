@@ -9,7 +9,13 @@ const CATEGORICAL_COLORS: ReadonlyArray<CategoricalColor> = [
   "series-8",
 ];
 
-export type SeriesColor = CategoricalColor | StateColor | PercentileColor | "accent" | "muted";
+export type SeriesColor =
+  | CategoricalColor
+  | StateColor
+  | LevelColor
+  | PercentileColor
+  | "accent"
+  | "muted";
 
 type CategoricalColor =
   | "series-1"
@@ -22,6 +28,8 @@ type CategoricalColor =
   | "series-8";
 
 type StateColor = "error" | "warn" | "success";
+
+type LevelColor = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
 
 type PercentileColor = "p50" | "p90" | "p95" | "p99";
 

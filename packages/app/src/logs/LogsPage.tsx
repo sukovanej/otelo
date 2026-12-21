@@ -11,6 +11,7 @@ import QueryBar from "../QueryBar";
 import LinePanel from "./LinePanel";
 import LogGroupList from "./LogGroupList";
 import LogLines, { toLineKey } from "./LogLines";
+import LogVolume from "./LogVolume";
 
 const VIEWS = [
   { value: "lines", label: "Lines" },
@@ -100,6 +101,8 @@ export default function LogsPage() {
           </Match>
         </Switch>
       </QueryBar>
+
+      <LogVolume query={list.query()} range={list} />
 
       <ListContent
         list={list}

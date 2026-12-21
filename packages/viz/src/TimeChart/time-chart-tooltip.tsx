@@ -15,7 +15,7 @@ interface TooltipRow {
   readonly value: number | null;
 }
 
-interface ChartPanelTooltipProps {
+interface TimeChartTooltipProps {
   readonly plot: HTMLElement;
   readonly crosshairX: number;
   readonly bucketStartMs: number;
@@ -25,7 +25,7 @@ interface ChartPanelTooltipProps {
   readonly unit: Unit;
 }
 
-export default function ChartPanelTooltip(props: ChartPanelTooltipProps) {
+export default function TimeChartTooltip(props: TimeChartTooltipProps) {
   const [tip, setTip] = createSignal<HTMLDivElement>();
 
   createEffect(

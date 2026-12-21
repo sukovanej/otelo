@@ -14,3 +14,4 @@ export { default as Stat } from "./Stat";
 export { default as Table, type TableSorting, type TableSortOrder } from "./Table";
 export { formatValue, type Unit } from "./units";
 export { default as Value } from "./Value";
+export { default as VolumeChart } from "./VolumeChart";
