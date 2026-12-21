@@ -216,7 +216,7 @@ export default function RangePicker(props: RangePickerProps) {
           ref={pickerPopover.panelRef}
           class={cx(
             popover,
-            "flex max-md:flex-col",
+            "flex max-md:right-auto! max-md:left-0! max-md:w-[calc(100vw-2rem)] max-md:flex-col",
             pickerPopover.alignsRight() ? "right-0" : "left-0",
           )}
           role="dialog"
