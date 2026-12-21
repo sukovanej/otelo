@@ -7,8 +7,6 @@ import TimeChart from "../TimeChart";
 import type { Unit } from "../units";
 import ChartPanelLegend from "./chart-panel-legend";
 
-type LegendPlacement = "header" | "footer";
-
 interface ChartPanelProps<S extends TimeSeries> {
   readonly title: string;
   readonly description: JSX.Element;
@@ -19,7 +17,6 @@ interface ChartPanelProps<S extends TimeSeries> {
   readonly loading: boolean;
   readonly emptyMessage?: string | undefined;
   readonly actions?: JSX.Element;
-  readonly legendPlacement?: LegendPlacement;
   readonly fill?: boolean;
   readonly singleLineHeader?: boolean;
   readonly actionsOnHover?: boolean;
@@ -51,7 +48,6 @@ export default function ChartPanel<S extends TimeSeries>(props: ChartPanelProps<
       />
     </Show>
   );
-  const legendInFooter = () => props.legendPlacement === "footer";
   return (
     <Panel
       title={props.title}
@@ -59,12 +55,8 @@ export default function ChartPanel<S extends TimeSeries>(props: ChartPanelProps<
       fill={props.fill}
       singleLineHeader={props.singleLineHeader}
       actionsOnHover={props.actionsOnHover}
-      actions={
-        <>
-          <Show when={!legendInFooter()}>{legend()}</Show>
-          {props.actions}
-        </>
-      }
+      legend={legend()}
+      actions={props.actions}
     >
       <div class={["pt-3", { "flex min-h-0 flex-1 flex-col": props.fill }]}>
         <TimeChart
@@ -81,9 +73,6 @@ export default function ChartPanel<S extends TimeSeries>(props: ChartPanelProps<
           onZoom={props.onZoom}
         />
       </div>
-      <Show when={legendInFooter()}>
-        <div class="-mx-1.5 max-h-16 shrink-0 overflow-y-auto pt-1">{legend()}</div>
-      </Show>
     </Panel>
   );
 }

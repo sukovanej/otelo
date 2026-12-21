@@ -24,7 +24,7 @@ export default function QueryInputSuggestions(props: QueryInputSuggestionsProps)
   return (
     <ul
       ref={props.ref}
-      class={cx(popup, "max-w-full")}
+      class={cx(popup, "max-w-full max-md:right-0 max-md:left-0! max-md:w-auto!")}
       id={SUGGESTION_LIST_ID}
       role="listbox"
       // Moved left by its border and padding, so its text lines up with the

@@ -105,8 +105,8 @@ function pickRowClasses<R>(props: TableRowProps<R>): string {
       : isInteractive
         ? "hover:bg-hover"
         : "";
-  return `col-span-full grid grid-cols-subgrid items-center border-b border-line px-3 py-1.5 ${
-    isInteractive ? "cursor-pointer" : ""
+  return `col-span-full grid grid-cols-subgrid items-center border-b border-line px-3 py-1.5 pointer-coarse:py-2 ${
+    isInteractive ? "cursor-pointer active:bg-active" : ""
   } ${stateClasses}`;
 }
 

@@ -74,7 +74,12 @@ export default function QueryInput(props: QueryInputProps) {
   let pointedToken: QueryToken | undefined;
 
   const textClasses = () =>
-    cx(control, sizes[props.size ?? "md"], "font-mono", props.size === "lg" && "text-md");
+    cx(
+      control,
+      sizes[props.size ?? "md"],
+      "font-mono max-md:text-[16px]",
+      props.size === "lg" && "text-md",
+    );
   const coloredPieces = createMemo(() =>
     splitIntoPieces(props.value, props.highlight(props.value)),
   );
@@ -253,7 +258,7 @@ export default function QueryInput(props: QueryInputProps) {
           textClasses(),
           plain,
           textInput,
-          "block w-full text-transparent caret-ink selection:bg-active selection:text-transparent placeholder:text-ink/50",
+          "block w-full text-transparent caret-ink selection:bg-active selection:text-transparent placeholder:text-muted",
         )}
         spellcheck={false}
         autocomplete="off"

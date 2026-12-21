@@ -101,7 +101,7 @@ export default function DashboardsPage() {
         fetched={fetched}
         top={
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 class="m-0 font-mono text-md font-semibold">Dashboards</h1>
+            <h1 class="m-0 font-mono text-lg font-semibold">Dashboards</h1>
             <input
               type="search"
               aria-label="Search the dashboards"
@@ -112,15 +112,19 @@ export default function DashboardsPage() {
                 setParams({ q: e.currentTarget.value || undefined }, { replace: true })
               }
             />
-            <Button
-              variant="primary"
-              class="ml-auto flex items-center gap-1.5"
-              disabled={creating()}
-              onClick={() => void createNewDashboard()}
-            >
-              <PlusIcon size={13} />
-              New dashboard
-            </Button>
+            <Errored fallback={null}>
+              <Show when={(fetched.data()?.dashboards.length ?? 0) > 0}>
+                <Button
+                  variant="primary"
+                  class="ml-auto flex items-center gap-1.5"
+                  disabled={creating()}
+                  onClick={() => void createNewDashboard()}
+                >
+                  <PlusIcon size={13} />
+                  New dashboard
+                </Button>
+              </Show>
+            </Errored>
           </div>
         }
         end={null}

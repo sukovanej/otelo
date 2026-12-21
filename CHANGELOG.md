@@ -12,7 +12,16 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The web UI works on a phone. Below 768 px wide:
   - Tables keep the columns that name a row and its main number, and drop the
     rest. The traces show their time, root span, and duration.
-  - An open log line or span covers the list, and Close brings the list back.
+  - The sections sit in a bar at the bottom of the screen, each with its icon
+    and name.
+  - An open log line or span fills the screen, and Close brings the list back.
+    Its fields stack their names above their values, and the = and ≠ filter
+    buttons show without a hover. Back closes it too.
+  - The spans of a trace draw their bars under their names, across the width
+    of the span column.
+  - Long text in a table row wraps to two lines.
+  - The range picker hides its − and + buttons. The presets still change the
+    length of the range.
   - The metrics page shows either the list of names or one metric, with a link
     back to the list.
   - A trace and the widget editor fill the screen.
@@ -21,6 +30,26 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- On a touch screen, buttons, tabs, menu options, and table rows are at least
+  36 px tall, and the page no longer zooms in when a field takes the focus.
+- Live is a toggle with a pulsing dot while it reloads, instead of a checkbox.
+- The view tabs are a segmented control, and the section links in the header
+  show the open section on a filled background.
+- In dark mode the page is darker than the bars and panels on it. In light
+  mode the warn, info, error, success, and accent colors are darker, so badge
+  text passes WCAG AA contrast.
+- A chart's legend sits in its panel's header, beside the title, so the plot
+  gets the height the legend took under it. A long legend wraps onto more
+  lines, and the title and the buttons stay on its first line. In a narrow
+  panel it takes its own row under the title.
+- A value widget two rows tall shows its number in the middle of the box, a
+  little smaller, and without the sparkline.
+- A dashboard no longer shows a Dashboards link above its name. The section
+  link leads back to the list.
+- Page titles are larger, dialogs and popovers fade in, and buttons and rows
+  show a press.
+- The dashboard page puts its Dashboards link above the name, and the
+  dashboards list shows one New dashboard button while it is empty.
 - The step buttons of the range picker (‹, ›, −, +, and Now) wait 500 ms after
   the last click before the page reads the new range, so a few quick clicks
   ask the daemon once. The label follows each click at once.

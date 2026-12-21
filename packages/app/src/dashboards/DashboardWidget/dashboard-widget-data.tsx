@@ -42,7 +42,7 @@ export default function DashboardWidgetData(props: DashboardWidgetDataProps) {
       <div
         class={[
           WIDGET_BODY_CLASSES,
-          "justify-center text-center text-muted",
+          "justify-center pt-3 text-center text-muted",
           { "opacity-60": fetched.loading() },
         ]}
       >
@@ -71,7 +71,6 @@ export default function DashboardWidgetData(props: DashboardWidgetDataProps) {
               loading={fetched.loading()}
               emptyMessage="Nothing in this range matches."
               actions={props.actions}
-              legendPlacement="footer"
               fill
               singleLineHeader
               actionsOnHover
@@ -85,7 +84,16 @@ export default function DashboardWidgetData(props: DashboardWidgetDataProps) {
         <Match when={readMeasured(fetched.data())}>
           {(measured) => (
             <Panel title={title()} actions={props.actions} fill singleLineHeader actionsOnHover>
-              <div class={[WIDGET_BODY_CLASSES, { "opacity-60": fetched.loading() }]}>
+              <div
+                class={[
+                  WIDGET_BODY_CLASSES,
+                  {
+                    "pt-3": props.widget.display.kind === "toplist",
+                    "-mb-3": props.widget.display.kind !== "toplist",
+                    "opacity-60": fetched.loading(),
+                  },
+                ]}
+              >
                 <Show
                   when={props.widget.display.kind === "toplist"}
                   fallback={<DashboardWidgetValue measured={measured()} />}

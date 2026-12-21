@@ -92,7 +92,7 @@ test("on a phone an open trace fills the screen, and its bar takes two rows", as
     trace.getByRole("tab", { name: /Spans/ }),
     trace.getByRole("button", { name: "Reload" }),
   );
-  expect(readColumnHeaders("Spans of the trace")).toEqual(["Span", "Duration", "Timeline"]);
+  expect(readColumnHeaders("Spans of the trace")).toEqual(["Span", "Duration"]);
   await expect.element(trace.getByText(/^Updated/)).not.toBeVisible();
   expectNoReactivityMistakes(artifact);
 });
@@ -136,6 +136,25 @@ test("on a phone the range popover stays on the screen", async () => {
   });
 
   expectInsideScreen(page.getByRole("dialog", { name: "Range" }));
+  expectNoReactivityMistakes(artifact);
+});
+
+test("on a phone the sections sit in a bar at the bottom of the screen", async () => {
+  await switchToPhoneScreen();
+  const api = createFakeApi({ getServices: () => Promise.resolve(toServices(["api"])) });
+  const sections = page.getByRole("navigation", { name: "Sections" });
+
+  const { artifact } = await captureArtifact(async () => {
+    mountApp(api, "/services");
+    await expect.element(sections.getByRole("link", { name: "Logs" })).toBeVisible();
+  });
+
+  expect(readBox(sections).bottom).toBe(window.innerHeight);
+  expect(readBox(sections).width).toBe(window.innerWidth);
+  expectOnOneRow(
+    sections.getByRole("link", { name: "Services" }),
+    sections.getByRole("link", { name: "Dashboards" }),
+  );
   expectNoReactivityMistakes(artifact);
 });
 

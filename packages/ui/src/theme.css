@@ -8,19 +8,22 @@
   --color-surface: #ffffff;
   --color-subtle: #f6f7f9;
   /* The page under the bars, and the frame of a chart, a stat, or a table
-     on it: lighter than the page in light mode, darker in dark mode. */
+     on it, which stands lighter than the page. */
   --color-page: #fafbfc;
   --color-panel: #ffffff;
   --color-hover: #eef1f5;
   --color-active: #e3e9f3;
+  /* The thumb of a segmented control and other controls that sit raised on
+     a track of `subtle`. */
+  --color-raised: #ffffff;
   --color-line: #dde1e7;
   --color-line-focus: #b8c2d2;
   --color-ink: #1c2027;
   --color-muted: #69707d;
-  --color-accent: #2f6fdf;
+  --color-accent: #2862cf;
   --color-on-accent: #ffffff;
   --color-placeholder: #8a5cc2;
-  --color-success: #1f8a4c;
+  --color-success: #1a7a43;
   --color-database: #0f7f86;
   --color-error-soft: #fdecec;
   --color-hint: #fff7e0;
@@ -44,15 +47,32 @@
   --text-base--line-height: 1.45;
   --text-md: 15.5px;
   --text-md--line-height: 1.45;
+  --text-lg: 17px;
+  --text-lg--line-height: 1.35;
 
   --shadow-popup: 0 8px 28px rgb(0 0 0 / 0.16);
 
   --animate-panel-in: panel-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pop-in: pop-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-live-pulse: live-pulse 2s ease-in-out infinite;
 
   @keyframes panel-in {
     from {
       opacity: 0;
       transform: translateX(24px);
+    }
+  }
+
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.98);
+    }
+  }
+
+  @keyframes live-pulse {
+    50% {
+      opacity: 0.35;
     }
   }
 }
@@ -66,9 +86,9 @@
 @theme static {
   --color-trace: #9aa1ad;
   --color-debug: #69707d;
-  --color-info: #2f6fdf;
-  --color-warn: #b7791f;
-  --color-error: #d1343b;
+  --color-info: #2259c4;
+  --color-warn: #8f5d0e;
+  --color-error: #c0282f;
   --color-fatal: #a3167a;
   --color-series-1: #2a78d6;
   --color-series-2: #eb6834;
@@ -96,12 +116,13 @@
   @media (prefers-color-scheme: dark) {
     :root {
       --color-surface: #15171b;
-      --color-subtle: #1c1f24;
-      --color-page: #15171b;
-      --color-panel: #121418;
+      --color-subtle: #1b1e23;
+      --color-page: #0f1114;
+      --color-panel: #16181c;
       --color-hover: #23272e;
       --color-active: #2a3140;
-      --color-line: #2e333b;
+      --color-raised: #2a2e36;
+      --color-line: #2a2e35;
       --color-line-focus: #4a5568;
       --color-ink: #dfe3ea;
       --color-muted: #8d95a3;
@@ -149,6 +170,28 @@
 
   :focus-visible {
     outline: 2px solid var(--color-accent);
-    outline-offset: -1px;
+    outline-offset: 1px;
+  }
+
+  /* A row fills a panel that clips what overflows it, so its ring goes inside. */
+  [role="row"]:focus-visible,
+  [role="treeitem"]:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* iOS zooms into a field whose text is under 16 px when it takes the focus. */
+  @media (width < 48rem) {
+    input,
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+
+  /* A dialog fills the screen of a phone, where it appears in place. */
+  @media (prefers-reduced-motion: no-preference) and (width >= 48rem) {
+    dialog[open] {
+      animation: var(--animate-pop-in);
+    }
   }
 }

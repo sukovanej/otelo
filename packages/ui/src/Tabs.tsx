@@ -1,8 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { For } from "solid-js";
 
-import { plain } from "./classes";
-
 export interface TabOption<T extends string> {
   readonly value: T;
   readonly label: string;
@@ -24,14 +22,18 @@ interface TabsProps<T extends string> {
 
 export default function Tabs<T extends string>(props: TabsProps<T>) {
   return (
-    <div class="flex" role="tablist" aria-label={props.label}>
+    <div
+      class="flex rounded-lg border border-line bg-subtle p-0.5"
+      role="tablist"
+      aria-label={props.label}
+    >
       <For each={props.options}>
         {(option) => (
           <button
             type="button"
             role="tab"
             aria-selected={props.value === option.value ? "true" : "false"}
-            class={`${plain} -ml-px flex h-7 cursor-pointer items-center gap-1.5 border px-2.5 whitespace-nowrap text-muted first:ml-0 first:rounded-l-md last:rounded-r-md hover:bg-hover aria-selected:bg-active aria-selected:text-ink`}
+            class="flex h-6 cursor-pointer items-center gap-1.5 rounded-md px-2.5 whitespace-nowrap text-muted transition-colors hover:text-ink aria-selected:bg-raised aria-selected:font-medium aria-selected:text-ink aria-selected:shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_1px_var(--color-line)] pointer-coarse:h-9 pointer-coarse:px-2.5"
             onClick={() => props.onChange(option.value)}
           >
             {option.icon?.({ size: 13 })}

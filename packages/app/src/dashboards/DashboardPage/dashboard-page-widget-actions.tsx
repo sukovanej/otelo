@@ -59,7 +59,7 @@ export default function DashboardPageWidgetActions(props: DashboardPageWidgetAct
           <TrashIcon size={14} />
         </Button>
       </div>
-      <div class="@[16rem]/widget:hidden">
+      <div class="flex @[16rem]/widget:hidden">
         <ActionMenu label="Widget actions" items={menuItems} />
       </div>
     </>

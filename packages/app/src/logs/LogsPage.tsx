@@ -1,4 +1,4 @@
-import { createSignal, Match, Show, snapshot, Switch, useContext } from "solid-js";
+import { Match, Show, Switch, useContext } from "solid-js";
 
 import type { LogGroups, LogLine, Logs } from "@otelo/api";
 import { EmptyMessage } from "@otelo/ui";
@@ -7,6 +7,7 @@ import { ApiContext } from "../api";
 import { formatCount } from "../count";
 import { createListState, usePageKeys } from "../list";
 import ListContent from "../ListContent";
+import { createPanelState } from "../panel";
 import QueryBar from "../QueryBar";
 import LinePanel from "./LinePanel";
 import LogGroupList from "./LogGroupList";
@@ -52,16 +53,16 @@ export default function LogsPage() {
   });
 
   // The line stays open when a reload or another query no longer brings it.
-  // A snapshot, since a reload merges the next answer into the rows by position.
-  const [selectedLine, setSelectedLine] = createSignal<LogLine>();
-  const selectLine = (line: LogLine | undefined) => setSelectedLine(line && snapshot(line));
+  const linePanel = createPanelState<LogLine>();
+  const selectLine = (line: LogLine | undefined) =>
+    line ? linePanel.openPanel(line) : linePanel.closePanel();
   const selectedKey = () => {
-    const line = selectedLine();
+    const line = linePanel.item();
     return line && toLineKey(line);
   };
 
   let queryInput: HTMLInputElement | undefined;
-  usePageKeys({ queryInput: () => queryInput, onEscape: () => setSelectedLine(undefined) });
+  usePageKeys({ queryInput: () => queryInput, onEscape: linePanel.closePanel });
 
   const lines = () => {
     const result = list.shownResult();
@@ -86,7 +87,9 @@ export default function LogsPage() {
             {(body) => (
               <>
                 {formatCount(body().logs.length, "line")}
-                {body().next === null ? "" : ", newest first; more match"}
+                <span class="max-md:hidden">
+                  {body().next === null ? "" : ", newest first; more match"}
+                </span>
               </>
             )}
           </Match>
@@ -109,13 +112,13 @@ export default function LogsPage() {
         signal="logs"
         singularNoun="line"
         panel={
-          <Show when={list.view() === "lines" && selectedLine()}>
+          <Show when={list.view() === "lines" && linePanel.item()}>
             {(line) => (
               <LinePanel
                 line={line()}
                 linksToTrace
                 onFilter={list.addTerm}
-                onClose={() => setSelectedLine(undefined)}
+                onClose={linePanel.closePanel}
               />
             )}
           </Show>

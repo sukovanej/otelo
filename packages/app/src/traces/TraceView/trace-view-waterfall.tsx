@@ -41,6 +41,17 @@ export default function TraceViewWaterfall(props: TraceViewWaterfallProps) {
       if (!next.delete(spanId)) next.add(spanId);
       return next;
     });
+  const drawSpanBar = (row: TreeRow, insetClass: string) => (
+    <span
+      class={`absolute ${insetClass} min-w-0.5 rounded-sm ${
+        isFailedSpan(row.span) ? "bg-error" : "bg-accent"
+      }`}
+      style={{
+        left: toPercentOfTrace(row.startOffsetNanos),
+        width: toPercentOfTrace(row.span.duration_ns),
+      }}
+    />
+  );
 
   const columns: Column<TreeRow>[] = [
     {
@@ -52,33 +63,42 @@ export default function TraceViewWaterfall(props: TraceViewWaterfallProps) {
       cell: (row) => {
         const isCollapsed = () => collapsedSpans[row.span.span_id] === true;
         return (
-          <span
-            class="flex min-w-0 items-baseline gap-1.5"
-            style={{ "padding-left": `${row.depth * 1.5}ch` }}
-          >
-            <Show when={row.childCount > 0} fallback={<span class="w-[2ch] shrink-0" />}>
-              <button
-                type="button"
-                class="flex w-[2ch] shrink-0 cursor-pointer justify-center self-center text-muted hover:text-ink"
-                title={isCollapsed() ? `Show ${row.childCount} under it` : "Fold"}
-                aria-label={isCollapsed() ? "Unfold" : "Fold"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleFold(row.span.span_id);
-                }}
-              >
-                <ChevronIcon size={13} direction={isCollapsed() ? "right" : "down"} />
-              </button>
-            </Show>
-            <SpanTitle
-              variant="span"
-              name={row.span.name}
-              attributes={row.span.attributes}
-              error={isFailedSpan(row.span)}
-            />
-            <Show when={isCollapsed()}>
-              <span class="shrink-0 text-muted">+{row.childCount}</span>
-            </Show>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span
+              class="flex min-w-0 items-baseline gap-1.5"
+              style={{ "padding-left": `${row.depth * 1.5}ch` }}
+            >
+              <Show when={row.childCount > 0} fallback={<span class="w-[2ch] shrink-0" />}>
+                <button
+                  type="button"
+                  class="flex w-[2ch] shrink-0 cursor-pointer justify-center self-center text-muted hover:text-ink pointer-coarse:-mx-2 pointer-coarse:-my-2.5 pointer-coarse:box-content pointer-coarse:px-2 pointer-coarse:py-2.5"
+                  title={isCollapsed() ? `Show ${row.childCount} under it` : "Fold"}
+                  aria-label={isCollapsed() ? "Unfold" : "Fold"}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleFold(row.span.span_id);
+                  }}
+                >
+                  <ChevronIcon size={13} direction={isCollapsed() ? "right" : "down"} />
+                </button>
+              </Show>
+              <SpanTitle
+                variant="span"
+                name={row.span.name}
+                attributes={row.span.attributes}
+                error={isFailedSpan(row.span)}
+              />
+              <Show when={isCollapsed()}>
+                <span class="shrink-0 text-muted">+{row.childCount}</span>
+              </Show>
+            </span>
+            <span
+              class="relative mt-1 h-1.5 w-full md:hidden"
+              style={TICK_LINES_STYLE}
+              aria-hidden="true"
+            >
+              {drawSpanBar(row, "inset-y-0")}
+            </span>
           </span>
         );
       },
@@ -104,7 +124,7 @@ export default function TraceViewWaterfall(props: TraceViewWaterfallProps) {
       id: "timeline",
       label: "Timeline",
       width: "3fr",
-      narrowScreenWidth: "1fr",
+      hiddenOnNarrowScreen: true,
       header: () => (
         <span class="@container relative h-[1lh] w-full">
           <For each={AXIS_TICKS}>
@@ -121,15 +141,7 @@ export default function TraceViewWaterfall(props: TraceViewWaterfallProps) {
       ),
       cell: (row) => (
         <span class="relative h-[1lh] w-full self-center" style={TICK_LINES_STYLE}>
-          <span
-            class={`absolute inset-y-1 min-w-0.5 rounded-sm ${
-              isFailedSpan(row.span) ? "bg-error" : "bg-accent"
-            }`}
-            style={{
-              left: toPercentOfTrace(row.startOffsetNanos),
-              width: toPercentOfTrace(row.span.duration_ns),
-            }}
-          />
+          {drawSpanBar(row, "inset-y-1")}
         </span>
       ),
     },

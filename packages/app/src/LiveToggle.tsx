@@ -1,4 +1,4 @@
-import { Checkbox } from "@otelo/ui";
+import { Toggle } from "@otelo/ui";
 
 import { LIVE_RELOAD_MS } from "./fetch";
 
@@ -10,10 +10,10 @@ interface LiveToggleProps {
 
 export default function LiveToggle(props: LiveToggleProps) {
   return (
-    <Checkbox
-      checked={props.live}
+    <Toggle
+      pressed={props.live}
       disabled={props.until !== ""}
-      onChange={(checked) => props.onChange(checked)}
+      onChange={(pressed) => props.onChange(pressed)}
       title={
         props.until === ""
           ? `Reload every ${LIVE_RELOAD_MS / 1000} s`
@@ -21,6 +21,6 @@ export default function LiveToggle(props: LiveToggleProps) {
       }
     >
       Live
-    </Checkbox>
+    </Toggle>
   );
 }

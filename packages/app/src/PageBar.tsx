@@ -20,13 +20,14 @@ export default function PageBar(props: PageBarProps) {
       {top()}
       <div
         class={[
-          "flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2 text-muted",
+          "flex min-h-7 flex-wrap items-center gap-x-2 gap-y-2 text-muted md:gap-x-3",
           { "pt-3 pb-2.5": !!top(), "py-2.5": !top() },
         ]}
       >
         {props.children}
-        <span class="flex-1" />
-        <span aria-live="polite">{props.fetched.loading() ? "Loading…" : ""}</span>
+        <span aria-live="polite" class="ml-auto">
+          {props.fetched.loading() ? "Loading…" : ""}
+        </span>
         <Show when={props.fetched.updatedAt()}>
           {(updatedAt) => <span class="max-md:hidden">Updated {formatTime(updatedAt())}</span>}
         </Show>
