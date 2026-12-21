@@ -20,12 +20,6 @@
   --color-accent: #2f6fdf;
   --color-on-accent: #ffffff;
   --color-placeholder: #8a5cc2;
-  --color-trace: #9aa1ad;
-  --color-debug: #69707d;
-  --color-info: #2f6fdf;
-  --color-warn: #b7791f;
-  --color-error: #d1343b;
-  --color-fatal: #a3167a;
   --color-success: #1f8a4c;
   --color-database: #0f7f86;
   --color-error-soft: #fdecec;
@@ -65,10 +59,17 @@
 
 /* The colors of chart series, which charts set in inline styles that
    Tailwind does not see, so they are emitted whether a class uses them or
-   not. `series-1` to `series-8` tell series apart in this order, which keeps
-   neighbors apart for color-blind eyes too. `p50`, `p90`, `p95`, and `p99`
-   are one hue, darker for the higher percentile. */
+   not. The levels of a log line, from `trace` to `fatal`, color the volume
+   chart of the logs. `series-1` to `series-8` tell series apart in this
+   order, which keeps neighbors apart for color-blind eyes too. `p50`, `p90`,
+   `p95`, and `p99` are one hue, darker for the higher percentile. */
 @theme static {
+  --color-trace: #9aa1ad;
+  --color-debug: #69707d;
+  --color-info: #2f6fdf;
+  --color-warn: #b7791f;
+  --color-error: #d1343b;
+  --color-fatal: #a3167a;
   --color-series-1: #2a78d6;
   --color-series-2: #eb6834;
   --color-series-3: #1baf7a;

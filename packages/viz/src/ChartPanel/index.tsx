@@ -3,9 +3,9 @@ import { createMemo, createSignal, Show } from "solid-js";
 
 import Panel from "../Panel";
 import type { ChartKind, TimeFrame, TimeSeries } from "../series";
+import TimeChart from "../TimeChart";
 import type { Unit } from "../units";
 import ChartPanelLegend from "./chart-panel-legend";
-import ChartPanelPlot from "./chart-panel-plot";
 
 type LegendPlacement = "header" | "footer";
 
@@ -67,7 +67,7 @@ export default function ChartPanel<S extends TimeSeries>(props: ChartPanelProps<
       }
     >
       <div class={["pt-3", { "flex min-h-0 flex-1 flex-col": props.fill }]}>
-        <ChartPanelPlot
+        <TimeChart
           label={props.title}
           frame={props.frame}
           series={props.series}

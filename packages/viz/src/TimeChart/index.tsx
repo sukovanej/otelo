@@ -5,10 +5,12 @@ import { pickDefaultColor, toCssColor } from "../color";
 import { formatInstant, formatTick, pickTimeTicks, pickValueTicks } from "../scale";
 import type { ChartKind, TimeFrame, TimeSeries } from "../series";
 import { formatValue, type Unit } from "../units";
-import ChartPanelTooltip from "./chart-panel-tooltip";
+import TimeChartTooltip from "./time-chart-tooltip";
 
 const PLOT_HEIGHT_PX = 150;
-const MIN_FILLED_PLOT_HEIGHT_PX = 40;
+const MIN_FILLED_PLOT_HEIGHT_PX = 24;
+const MIN_VALUE_TICK_SPACING_PX = 32;
+const MAX_VALUE_TICK_COUNT = 4;
 const AXIS_HEIGHT_PX = 20;
 const PLOT_LEFT_PX = 52;
 const PLOT_RIGHT_MARGIN_PX = 4;
@@ -53,7 +55,7 @@ interface ValueTableRow {
 
 type PlotHeight = "fixed" | "fill";
 
-interface ChartPanelPlotProps {
+interface TimeChartProps {
   readonly label: string;
   readonly frame: TimeFrame;
   readonly series: ReadonlyArray<TimeSeries>;
@@ -67,7 +69,7 @@ interface ChartPanelPlotProps {
   readonly onZoom: (startMs: number, endMs: number) => void;
 }
 
-export default function ChartPanelPlot(props: ChartPanelPlotProps) {
+export default function TimeChart(props: TimeChartProps) {
   let plotElement!: HTMLDivElement;
   const [chartWidth, setChartWidth] = createSignal(0);
   const [filledHeight, setFilledHeight] = createSignal(0);
@@ -128,7 +130,12 @@ export default function ChartPanelPlot(props: ChartPanelPlotProps) {
         : Math.max(0, ...values);
     }),
   );
-  const yTicks = createMemo(() => pickValueTicks(Math.max(0, ...bucketTops())), {
+  const valueTickCount = () =>
+    Math.max(
+      1,
+      Math.min(MAX_VALUE_TICK_COUNT, Math.floor(plotHeight() / MIN_VALUE_TICK_SPACING_PX)),
+    );
+  const yTicks = createMemo(() => pickValueTicks(Math.max(0, ...bucketTops()), valueTickCount()), {
     equals: haveSameItems,
   });
   const yAxisMax = createMemo(() => yTicks().at(-1) || 1);
@@ -431,7 +438,7 @@ export default function ChartPanelPlot(props: ChartPanelPlotProps) {
         </Show>
 
         <Show when={hoveredBucketIndex() !== undefined && !zoomDrag() && !hasNoValues()}>
-          <ChartPanelTooltip
+          <TimeChartTooltip
             plot={plotElement}
             crosshairX={bucketCenterX(hoveredBucketIndex() ?? 0)}
             bucketStartMs={frame().bucketStartsMs[hoveredBucketIndex() ?? 0] ?? 0}

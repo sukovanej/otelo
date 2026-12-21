@@ -1,5 +1,6 @@
 import type {
   Api,
+  LogCounts,
   LogGroup,
   LogGroups,
   LogLine,
@@ -23,6 +24,8 @@ const RANGE_START = "2026-10-01T09:00:00Z";
 const RANGE_END = "2026-10-01T10:00:00Z";
 
 const ERROR_SEVERITY = 17;
+
+const VOLUME_STEP_MS = 5 * 60_000;
 
 type ServicesBody = Awaited<ReturnType<Api["getServices"]>>;
 
@@ -231,4 +234,58 @@ export function toDashboardList(names: ReadonlyArray<string>): DashboardList {
       widget_count: 0,
     })),
   };
+}
+
+export function toLogCounts(countsByLevel: Record<string, ReadonlyArray<number>>): LogCounts {
+  const groups = Object.entries(countsByLevel).map(([level, counts]) => ({
+    values: { level },
+    count: sumCounts(counts),
+    buckets: toVolumeSteps(counts),
+  }));
+  const stepCount = Math.max(0, ...groups.map((group) => group.buckets.length));
+  const totals = Array.from({ length: stepCount }, (_, stepIndex) =>
+    sumCounts(groups.map((group) => group.buckets[stepIndex]?.count ?? 0)),
+  );
+  return {
+    groups,
+    count: sumCounts(totals),
+    buckets: toVolumeSteps(totals),
+    start_at: RANGE_START,
+    end_at: RANGE_END,
+    step_ns: VOLUME_STEP_MS * 1e6,
+    truncated: false,
+    unindexed: [],
+  };
+}
+
+export function toSpanVolume(
+  counts: ReadonlyArray<number>,
+  errors: ReadonlyArray<number>,
+): SpanGroups {
+  return {
+    ...toSpanGroups([]),
+    spans: { ...toSpanStats(sumCounts(counts)), errors: sumCounts(errors) },
+    buckets: toVolumeSteps(counts).map((step, stepIndex) => ({
+      start_at: step.start_at,
+      spans: { ...toSpanStats(step.count), errors: errors[stepIndex] ?? 0 },
+    })),
+    step_ns: VOLUME_STEP_MS * 1e6,
+  };
+}
+
+interface VolumeStep {
+  readonly start_at: string;
+  readonly count: number;
+}
+
+function toVolumeSteps(counts: ReadonlyArray<number>): VolumeStep[] {
+  const rangeStartMs = new Date(RANGE_START).getTime();
+  return counts.map((count, stepIndex) => ({
+    start_at: new Date(rangeStartMs + stepIndex * VOLUME_STEP_MS).toISOString(),
+    count,
+  }));
+}
+
+function sumCounts(counts: ReadonlyArray<number>): number {
+  return counts.reduce((sum, count) => sum + count, 0);
 }

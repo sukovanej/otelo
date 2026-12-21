@@ -3,18 +3,66 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import type { Api, Traces } from "@otelo/api";
-import { createHeldAnswers, expectNoReactivityMistakes, type HeldAnswers } from "@otelo/testing";
+import {
+  createHeldAnswers,
+  expectNoReactivityMistakes,
+  type HeldAnswers,
+  movePointerTo,
+  pressPointerAt,
+  releasePointer,
+} from "@otelo/testing";
 
 import { createFakeApi } from "./fake-api";
-import { toTraces, toTraceSummary } from "./fixtures";
+import { toSpanVolume, toTraces, toTraceSummary } from "./fixtures";
 import { mountApp } from "./mount";
-import { switchToPhoneScreen } from "./screen";
+import { readBox, switchToPhoneScreen } from "./screen";
 
 const HOUR_MS = 3_600_000;
 
 const FIRST_TRACES = toTraces([toTraceSummary("a1", 2e6), toTraceSummary("b2", 9e6)]);
 
 const SORTED_TRACES = toTraces([toTraceSummary("c3", 5e6)]);
+
+test("the volume chart splits the spans by failure, and a drag across it narrows the range", async () => {
+  const sentRanges: string[] = [];
+  const api = createFakeApi({
+    getTraces: () => Promise.resolve(FIRST_TRACES),
+    getSpanGroups: (query) => {
+      sentRanges.push(`${query.since} ${query.until}`);
+      return Promise.resolve(toSpanVolume([10, 12, 9, 14], [0, 2, 5, 1]));
+    },
+  });
+  const volumeTable = page.getByRole("table", {
+    name: "Spans that failed and that did not in each step",
+  });
+  const volumeChart = page.getByRole("group", {
+    name: /^Spans that failed and that did not in each step/,
+  });
+
+  const { artifact } = await captureArtifact(async () => {
+    const { history } = mountApp(api, "/traces");
+    await expect.element(volumeTable.getByRole("columnheader", { name: "OK" })).toBeInTheDocument();
+    const rowOfSecondStep = volumeTable.getByRole("row").nth(2);
+    await expect.element(rowOfSecondStep.getByRole("cell").nth(0)).toHaveTextContent("2");
+    await expect.element(rowOfSecondStep.getByRole("cell").nth(1)).toHaveTextContent("10");
+
+    const chartBox = readBox(volumeChart);
+    await pressPointerAt({ x: chartBox.left + chartBox.width * 0.3, y: chartBox.top + 10 });
+    await movePointerTo({ x: chartBox.left + chartBox.width * 0.7, y: chartBox.top + 10 });
+    await releasePointer();
+
+    await expect
+      .poll(() => new URL(history.get(), "http://otelo").searchParams.get("until"))
+      .toMatch(/^2026-10-01T09:/);
+    const params = new URL(history.get(), "http://otelo").searchParams;
+    expect(params.get("since")).toMatch(/^2026-10-01T09:/);
+    await expect
+      .poll(() => sentRanges.at(-1))
+      .toBe(`${params.get("since")} ${params.get("until")}`);
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
 
 test("the sort header follows each click while the sorted traces load", async () => {
   const { api, sentSorts, traces } = createHeldTracesApi();

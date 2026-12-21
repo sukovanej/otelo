@@ -2,13 +2,19 @@ import { captureArtifact } from "@solidjs/diagnostics";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { createHeldAnswers, expectNoReactivityMistakes } from "@otelo/testing";
+import {
+  createHeldAnswers,
+  expectNoReactivityMistakes,
+  movePointerTo,
+  pressPointerAt,
+  releasePointer,
+} from "@otelo/testing";
 
 import { createFakeApi } from "./fake-api";
-import { toDashboardList, toLogLine, toLogs } from "./fixtures";
+import { toDashboardList, toLogCounts, toLogLine, toLogs } from "./fixtures";
 import { mountApp } from "./mount";
 import { expectNavigationToReach } from "./navigation";
-import { switchToPhoneScreen } from "./screen";
+import { readBox, switchToPhoneScreen } from "./screen";
 
 const ERROR_SEVERITY = 17;
 
@@ -92,6 +98,73 @@ test("on a phone an open line covers the lines, which come back when it closes",
     await userEvent.click(linePanel.getByRole("button", { name: "Close" }));
     await expect.element(linePanel).not.toBeInTheDocument();
     await expect.element(lines.getByText("payment declined")).toBeVisible();
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
+test("the volume chart stacks the lines by level, and a drag across it narrows the range", async () => {
+  const sentRanges: string[] = [];
+  const api = createFakeApi({
+    getLogs: () => Promise.resolve(SHOWN_LOGS),
+    getLogCounts: (query) => {
+      sentRanges.push(`${query.since} ${query.until}`);
+      return Promise.resolve(
+        toLogCounts({ info: [8, 6, 9, 7], debug: [2, 3, 1, 2], error: [0, 1, 4, 0] }),
+      );
+    },
+  });
+  const volumeTable = page.getByRole("table", { name: "Lines by level in each step" });
+  const volumeChart = page.getByRole("group", { name: /^Lines by level in each step/ });
+
+  const { artifact } = await captureArtifact(async () => {
+    const { history } = mountApp(api, "/logs");
+    await expect
+      .element(volumeTable.getByRole("columnheader", { name: "INFO" }))
+      .toBeInTheDocument();
+    const levelHeaders = volumeTable
+      .getByRole("columnheader")
+      .elements()
+      .map((th) => th.textContent);
+    expect(levelHeaders).toEqual(["Time", "ERROR", "INFO", "DEBUG"]);
+    const readBarFills = () =>
+      [...volumeChart.element().querySelectorAll("path")].map((bar) => getComputedStyle(bar).fill);
+    await expect.poll(() => readBarFills().length).toBeGreaterThan(0);
+    expect(readBarFills()).not.toContain("rgb(0, 0, 0)");
+
+    const chartBox = readBox(volumeChart);
+    await pressPointerAt({ x: chartBox.left + chartBox.width * 0.4, y: chartBox.top + 10 });
+    await movePointerTo({ x: chartBox.left + chartBox.width * 0.8, y: chartBox.top + 10 });
+    await releasePointer();
+
+    await expect
+      .poll(() => new URL(history.get(), "http://otelo").searchParams.get("until"))
+      .toMatch(/^2026-10-01T09:/);
+    const params = new URL(history.get(), "http://otelo").searchParams;
+    expect(params.get("since")).toMatch(/^2026-10-01T09:/);
+    expect(Date.parse(params.get("since") ?? "")).toBeLessThan(
+      Date.parse(params.get("until") ?? ""),
+    );
+    await expect
+      .poll(() => sentRanges.at(-1))
+      .toBe(`${params.get("since")} ${params.get("until")}`);
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
+test("on a phone the volume chart stays short", async () => {
+  await switchToPhoneScreen();
+  const api = createFakeApi({
+    getLogs: () => Promise.resolve(SHOWN_LOGS),
+    getLogCounts: () => Promise.resolve(toLogCounts({ warn: [3, 1, 2] })),
+  });
+  const volumeChart = page.getByRole("group", { name: /^Lines by level in each step/ });
+
+  const { artifact } = await captureArtifact(async () => {
+    mountApp(api, "/logs");
+    await expect.element(volumeChart).toBeVisible();
+    expect(readBox(volumeChart).height).toBe(56);
   });
 
   expectNoReactivityMistakes(artifact);

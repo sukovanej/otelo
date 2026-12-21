@@ -13,6 +13,7 @@ import QueryBar from "../../QueryBar";
 import { SPAN_SORT_DESCRIPTIONS, SPAN_SORTS } from "../sort";
 import SpanPanel from "../span-panel";
 import SpanList, { toSpanKey } from "../SpanList";
+import SpanVolume from "../SpanVolume";
 import TraceList from "../TraceList";
 import TracesPageTraceModal from "./traces-page-trace-modal";
 
@@ -117,6 +118,8 @@ export default function TracesPage() {
           </Match>
         </Switch>
       </QueryBar>
+
+      <SpanVolume query={list.query()} range={list} />
 
       <ListContent
         list={list}
