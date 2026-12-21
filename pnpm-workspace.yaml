@@ -28,8 +28,9 @@ catalog:
   vite: ^8.4.4
   vitest: ~5.0.5
 
-# solid-js 2.0.4 takes @solidjs/signals through ^2.0.4, which reaches the 2.0.5 that raises
-# RUN_WITH_ANCESTOR_OWNER for the router.
+# solid-js 2.0.4 depends on @solidjs/signals ^2.0.4, which installs the newest signals. The
+# router warning comes from signals 2.0.5 and later, so signals stays on 2.0.4 with the rest
+# of Solid.
 overrides:
   "@solidjs/signals": 2.0.4
 
