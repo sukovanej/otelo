@@ -107,7 +107,7 @@ export default function ServicesPage() {
       <RangeBar
         range={range}
         fetched={fetched}
-        title={<h1 class="m-0 font-mono text-md font-semibold">Services</h1>}
+        title={<h1 class="m-0 font-mono text-lg font-semibold">Services</h1>}
       >
         <Errored fallback={null}>
           <Show when={fetched.data()}>

@@ -109,14 +109,14 @@ export default function Table<R>(props: TableProps<R>) {
       aria-label={props.label}
       aria-busy={props.loading ? "true" : undefined}
       class={[
-        "grid gap-x-2 font-mono md:gap-x-3 text-sm transition-opacity",
+        "grid gap-x-2 font-mono md:gap-x-3 text-sm transition-opacity [view-timeline:--table-rows]",
         { "opacity-60": props.loading },
       ]}
       style={{ "grid-template-columns": shownColumns().map(pickGridTracks).join(" ") }}
     >
       <div
         role="row"
-        class="sticky top-0 z-10 col-span-full grid grid-cols-subgrid items-center border-b border-line bg-(--viz-surface,var(--color-surface)) px-3 py-2 font-sans text-2xs font-semibold tracking-[0.04em] text-muted uppercase"
+        class="stuck-top-edge sticky top-0 z-10 col-span-full grid grid-cols-subgrid items-center border-b border-line bg-(--viz-surface,var(--color-surface)) px-3 py-2 font-sans text-2xs font-semibold tracking-[0.04em] text-muted uppercase"
       >
         <For each={shownColumns()}>
           {(column) => {

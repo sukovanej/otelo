@@ -31,9 +31,9 @@ const STEP_SETTLE_MS = 500;
 const SEGMENT_CLASSES = `${plain} relative -ml-px cursor-pointer border first:ml-0 first:rounded-l-md last:rounded-r-md enabled:hover:bg-hover focus-visible:z-10 disabled:cursor-default disabled:text-muted/50`;
 
 const SHIFT_BUTTON_CLASSES: Record<Size, string> = {
-  sm: "h-6 w-6",
-  md: "h-8 w-7",
-  lg: "h-10.5 w-8 md:w-9",
+  sm: "h-6 w-6 pointer-coarse:h-9 pointer-coarse:w-9",
+  md: "h-8 w-7 pointer-coarse:h-10 pointer-coarse:w-9",
+  lg: "h-10.5 w-8 md:w-9 pointer-coarse:h-11 pointer-coarse:w-10",
 };
 
 interface RangePickerProps {
@@ -74,6 +74,7 @@ export default function RangePicker(props: RangePickerProps) {
       SHIFT_BUTTON_CLASSES[props.size ?? "md"],
       "flex items-center justify-center",
     );
+  const resizeButtonClasses = () => cx(stepButtonClasses(), "max-md:hidden");
   const describeResize = (step: 1 | -1) => {
     const direction = step === 1 ? "Longer" : "Shorter";
     const resized = resizeRange(range(), step, Date.now());
@@ -115,7 +116,7 @@ export default function RangePicker(props: RangePickerProps) {
   };
 
   return (
-    <div ref={pickerPopover.rootRef} class="relative flex items-center gap-1.5">
+    <div ref={pickerPopover.rootRef} class="relative flex items-center gap-1.5 max-md:flex-1">
       <div class="flex grow">
         <button
           type="button"
@@ -129,7 +130,7 @@ export default function RangePicker(props: RangePickerProps) {
         </button>
         <button
           type="button"
-          class={stepButtonClasses()}
+          class={resizeButtonClasses()}
           aria-label={describeResize(-1)}
           title={describeResize(-1)}
           disabled={resizeRange(range(), -1, Date.now()) === undefined}
@@ -183,7 +184,7 @@ export default function RangePicker(props: RangePickerProps) {
         </button>
         <button
           type="button"
-          class={stepButtonClasses()}
+          class={resizeButtonClasses()}
           aria-label={describeResize(1)}
           title={describeResize(1)}
           disabled={resizeRange(range(), 1, Date.now()) === undefined}
@@ -215,7 +216,7 @@ export default function RangePicker(props: RangePickerProps) {
           ref={pickerPopover.panelRef}
           class={cx(
             popover,
-            "flex max-md:flex-col",
+            "flex max-md:right-auto! max-md:left-0! max-md:w-[calc(100vw-2rem)] max-md:flex-col",
             pickerPopover.alignsRight() ? "right-0" : "left-0",
           )}
           role="dialog"

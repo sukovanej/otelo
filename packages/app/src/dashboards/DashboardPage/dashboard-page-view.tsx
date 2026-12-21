@@ -27,7 +27,7 @@ import {
 } from "@otelo/ui";
 
 import { ApiContext } from "../../api";
-import { inlineField, link, pageContent } from "../../classes";
+import { inlineField, pageContent } from "../../classes";
 import { createWholeFetch, describeError } from "../../fetch";
 import FetchErrorBoundary from "../../FetchErrorBoundary";
 import LiveToggle from "../../LiveToggle";
@@ -219,11 +219,11 @@ export default function DashboardPageView(props: DashboardPageViewProps) {
         fetched={fetched}
         top={
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <div class="-ml-1.5 flex min-w-0 flex-1 basis-72 flex-col gap-1">
+            <div class="-ml-1.5 flex min-w-0 flex-1 basis-40 flex-col gap-1 md:basis-72">
               <input
                 ref={nameInput}
                 aria-label="Name"
-                class={`${inlineField} h-7 text-md font-semibold`}
+                class={`${inlineField} h-8 text-lg font-semibold`}
                 value={definition()?.name ?? ""}
                 placeholder="Name the dashboard"
                 disabled={!definition()}
@@ -234,7 +234,7 @@ export default function DashboardPageView(props: DashboardPageViewProps) {
               />
               <input
                 aria-label="Description"
-                class={`${inlineField} h-6 text-muted`}
+                class={`${inlineField} h-6 text-muted max-md:hidden`}
                 value={definition()?.description ?? ""}
                 placeholder="Add a description"
                 disabled={!definition()}
@@ -251,7 +251,7 @@ export default function DashboardPageView(props: DashboardPageViewProps) {
                 onClick={() => setOpenEditor({ kind: "new" })}
               >
                 <PlusIcon size={13} />
-                Widget
+                <span class="max-md:sr-only">Widget</span>
               </Button>
               <Show when={hasChanges()}>
                 <Button disabled={pendingAction() !== undefined} onClick={discardChanges}>
@@ -287,9 +287,6 @@ export default function DashboardPageView(props: DashboardPageViewProps) {
           </>
         }
       >
-        <a href={`/dashboards${range.toSearch()}`} class={link}>
-          Dashboards
-        </a>
         <Show when={pendingAction() === "clone"}>
           <span aria-live="polite">Cloning…</span>
         </Show>

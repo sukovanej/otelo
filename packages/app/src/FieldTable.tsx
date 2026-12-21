@@ -14,15 +14,15 @@ interface FieldTableProps {
 
 export default function FieldTable(props: FieldTableProps) {
   return (
-    <table class="w-full border-collapse">
-      <tbody>
+    <table class="w-full border-collapse max-md:block">
+      <tbody class="max-md:block">
         <For each={props.fields}>
           {(field) => (
-            <tr class="group">
+            <tr class="group max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:border-b max-md:border-line max-md:py-1.5 max-md:last:border-b-0">
               <th
                 scope="row"
                 title={field.query.kind === "unnamed" ? undefined : field.query.name}
-                class="w-[1%] py-px pr-4 text-left align-top font-normal whitespace-nowrap text-muted"
+                class="w-[1%] py-px pr-4 text-left align-top font-normal whitespace-nowrap text-muted max-md:col-span-2 max-md:w-auto max-md:pr-0 max-md:text-2xs max-md:wrap-anywhere max-md:whitespace-normal"
               >
                 {field.label}
               </th>
@@ -49,13 +49,13 @@ export default function FieldTable(props: FieldTableProps) {
                   </Match>
                 </Switch>
               </td>
-              <td class="w-[1%] py-px align-top whitespace-nowrap">
+              <td class="w-[1%] py-px align-top whitespace-nowrap max-md:w-auto max-md:self-start">
                 <Show when={field.query.kind === "comparable" && field.query}>
                   {(query) => (
                     <>
                       <Button
                         size="sm"
-                        class="ml-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        class="ml-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                         title={`Keep ${props.pluralNoun} where ${query().name} = ${query().literal}`}
                         onClick={() => props.onFilter(`${query().name} = ${query().literal}`)}
                       >
@@ -63,7 +63,7 @@ export default function FieldTable(props: FieldTableProps) {
                       </Button>
                       <Button
                         size="sm"
-                        class="ml-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        class="ml-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
                         title={`Drop ${props.pluralNoun} where ${query().name} = ${query().literal}`}
                         onClick={() => props.onFilter(`${query().name} != ${query().literal}`)}
                       >

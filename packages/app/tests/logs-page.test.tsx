@@ -14,7 +14,7 @@ import { createFakeApi } from "./fake-api";
 import { toDashboardList, toLogCounts, toLogLine, toLogs } from "./fixtures";
 import { mountApp } from "./mount";
 import { expectNavigationToReach } from "./navigation";
-import { readBox, switchToPhoneScreen } from "./screen";
+import { expectToFillScreen, readBox, switchToPhoneScreen } from "./screen";
 
 const ERROR_SEVERITY = 17;
 
@@ -78,7 +78,7 @@ test("leaving the logs while a range change loads keeps the next pages navigatin
   expectNoReactivityMistakes(artifact);
 });
 
-test("on a phone an open line covers the lines, which come back when it closes", async () => {
+test("on a phone an open line fills the screen, and the lines come back when it closes", async () => {
   await switchToPhoneScreen();
   const api = createFakeApi({ getLogs: () => Promise.resolve(SHOWN_LOGS) });
   const lines = page.getByRole("table", { name: "Log lines" });
@@ -93,7 +93,8 @@ test("on a phone an open line covers the lines, which come back when it closes",
 
     await userEvent.click(lines.getByText("payment declined"));
     await expect.element(linePanel).toBeVisible();
-    expect(linePanel.element().getBoundingClientRect().width).toBe(window.innerWidth);
+    await expect.poll(() => readBox(linePanel).left).toBe(0);
+    expectToFillScreen(linePanel);
 
     await userEvent.click(linePanel.getByRole("button", { name: "Close" }));
     await expect.element(linePanel).not.toBeInTheDocument();
@@ -165,6 +166,35 @@ test("on a phone the volume chart stays short", async () => {
     mountApp(api, "/logs");
     await expect.element(volumeChart).toBeVisible();
     expect(readBox(volumeChart).height).toBe(56);
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
+test("Back closes an open line, and Close takes back the entry the line added", async () => {
+  await switchToPhoneScreen();
+  const api = createFakeApi({ getLogs: () => Promise.resolve(SHOWN_LOGS) });
+  const lines = page.getByRole("table", { name: "Log lines" });
+  const linePanel = page.getByRole("complementary", { name: "Log line" });
+
+  const { artifact } = await captureArtifact(async () => {
+    const { history } = mountApp(api, "/dashboards");
+    await userEvent.click(page.getByRole("navigation").getByRole("link", { name: "Logs" }));
+    await userEvent.click(lines.getByText("payment declined"));
+    await expect.element(linePanel).toBeVisible();
+
+    history.back();
+    await expect.element(linePanel).not.toBeInTheDocument();
+    expect(history.get()).toBe("/logs");
+
+    await userEvent.click(lines.getByText("payment declined"));
+    await expect.element(linePanel).toBeVisible();
+    await userEvent.click(linePanel.getByRole("button", { name: "Close" }));
+    await expect.element(linePanel).not.toBeInTheDocument();
+    expect(history.get()).toBe("/logs");
+
+    history.back();
+    await expect.poll(() => history.get()).toBe("/dashboards");
   });
 
   expectNoReactivityMistakes(artifact);

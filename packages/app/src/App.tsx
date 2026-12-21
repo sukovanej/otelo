@@ -47,22 +47,20 @@ export default function App(props: RouteSectionProps) {
 
   return (
     <div class="flex h-dvh flex-col">
-      <header class="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface px-4 md:gap-6">
+      <header class="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-surface px-4 pt-[env(safe-area-inset-top)] max-md:h-[calc(2.75rem+env(safe-area-inset-top))] md:gap-6">
         <a href="/" class="flex items-center gap-2 font-mono text-[17px] font-semibold text-ink">
           <LogoIcon size={24} />
-          <span class="hidden sm:inline">otelo</span>
+          <span>otelo</span>
         </a>
-        <nav class="flex min-w-0 gap-4 md:gap-5">
+        <nav aria-label="Sections" class="flex min-w-0 gap-1 max-md:hidden">
           <For each={SECTIONS}>
             {(section) => (
               <a
                 href={section.href}
-                aria-label={section.label}
-                title={section.label}
-                class="group flex items-center gap-1.5 text-muted hover:text-ink data-active:text-ink"
+                class="group flex h-8 items-center gap-1.5 rounded-md px-2.5 text-muted transition-colors hover:bg-hover hover:text-ink data-active:bg-active data-active:font-medium data-active:text-ink"
               >
                 <section.icon class="group-data-active:text-accent" />
-                <span class="hidden md:inline">{section.label}</span>
+                <span>{section.label}</span>
               </a>
             )}
           </For>
@@ -87,6 +85,23 @@ export default function App(props: RouteSectionProps) {
       </header>
       <IndexingProgressBar />
       <main class="flex min-h-0 flex-1 flex-col bg-page">{props.children}</main>
+      <nav
+        aria-label="Sections"
+        class="grid shrink-0 grid-cols-5 border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <For each={SECTIONS}>
+          {(section) => (
+            <a
+              href={section.href}
+              class="group relative flex h-13 flex-col items-center justify-center gap-1 text-[11px] leading-none font-medium text-muted transition-colors select-none active:opacity-60 data-active:text-accent"
+            >
+              <span class="absolute top-0 h-0.5 w-8 rounded-b-full bg-accent opacity-0 transition-opacity group-data-active:opacity-100" />
+              <section.icon size={20} />
+              <span>{section.label}</span>
+            </a>
+          )}
+        </For>
+      </nav>
     </div>
   );
 }

@@ -12,15 +12,50 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The web UI works on a phone. Below 768 px wide:
   - Tables keep the columns that name a row and its main number, and drop the
     rest. The traces show their time, root span, and duration.
-  - An open log line or span covers the list, and Close brings the list back.
+  - The sections sit in a bar at the bottom of the screen, each with its icon
+    and name. The open section takes the accent color and a mark at the
+    bar's top edge.
+  - An open log line or span fills the screen, and Close brings the list back.
+    Its fields stack their names above their values, and the = and ≠ filter
+    buttons show without a hover. Back closes it too.
+  - The spans of a trace draw their bars under their names, across the width
+    of the span column.
+  - Long text in a table row wraps to two lines.
+  - The range picker hides its − and + buttons. The presets still change the
+    length of the range.
   - The metrics page shows either the list of names or one metric, with a link
     back to the list.
   - A trace and the widget editor fill the screen.
+  - A dashboard's header takes two rows: its name with the + and ⋯ buttons,
+    then the range picker. The description field shows only on a wider
+    screen.
   - The range picker fills its row, and shows the day of a past range above
     its times, without seconds.
 
 ### Changed
 
+- On a touch screen, buttons, tabs, menu options, and table rows are at least
+  36 px tall, and the page no longer zooms in when a field takes the focus.
+- Live is a toggle with a pulsing dot while it reloads, instead of a checkbox.
+- The view tabs are a segmented control, and the section links in the header
+  show the open section on a filled background.
+- In dark mode the page is darker than the bars and panels on it. In light
+  mode the warn, info, error, success, and accent colors are darker, so badge
+  text passes WCAG AA contrast.
+- A chart's legend sits to the left of the plot, as a column that scrolls
+  when it is taller than the plot, instead of under it. In a narrow panel it
+  stays under the plot, at most three rows tall.
+- On a touch screen a panel's header stays as short as on a desktop. Its
+  buttons keep their 36 px height and reach over the header's padding.
+- A value widget two rows tall shows its number in the middle of the box, a
+  little smaller, and without the sparkline.
+- A dashboard no longer shows a Dashboards link above its name. The section
+  link leads back to the list.
+- Page titles are larger, dialogs and popovers fade in, and buttons and rows
+  show a press.
+- The dashboards list shows one New dashboard button while it is empty.
+- A table's header keeps a top edge while rows scroll under it, so the panel
+  no longer looks cut open at the top.
 - The step buttons of the range picker (‹, ›, −, +, and Now) wait 500 ms after
   the last click before the page reads the new range, so a few quick clicks
   ask the daemon once. The label follows each click at once.

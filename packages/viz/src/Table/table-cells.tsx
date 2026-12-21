@@ -44,7 +44,11 @@ export default function TableCells<R>(props: TableCellsProps<R>) {
         const drawContent = (): JSX.Element => {
           if (column.kind === "cell") return column.cell(props.row);
           if (column.kind === "text") {
-            return <span class="truncate">{column.value(props.row) ?? "–"}</span>;
+            return (
+              <span class="truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:wrap-anywhere">
+                {column.value(props.row) ?? "–"}
+              </span>
+            );
           }
           return <Value value={column.value(props.row)} unit={column.unit} inColumn />;
         };

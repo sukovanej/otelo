@@ -4,10 +4,11 @@ import { omit } from "solid-js";
 import { control, cx, plain, type Size, sizes } from "./classes";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "border-accent bg-accent font-semibold text-on-accent enabled:hover:brightness-110",
-  default: `${plain} enabled:hover:bg-hover`,
+  primary:
+    "border-accent bg-accent font-semibold text-on-accent enabled:hover:brightness-110 enabled:active:brightness-95",
+  default: `${plain} enabled:hover:bg-hover enabled:active:bg-active`,
   ghost:
-    "border-transparent bg-transparent text-muted enabled:hover:bg-hover enabled:hover:text-ink",
+    "border-transparent bg-transparent text-muted enabled:hover:bg-hover enabled:hover:text-ink enabled:active:bg-active",
   danger: "border-error bg-error font-semibold text-on-accent enabled:hover:brightness-110",
   "ghost-danger": "border-transparent bg-transparent text-error enabled:hover:bg-error-soft",
 };
@@ -29,7 +30,7 @@ export default function Button(props: ButtonProps) {
         control,
         sizes[props.size ?? "md"],
         VARIANT_CLASSES[props.variant ?? "default"],
-        "cursor-pointer disabled:cursor-default disabled:opacity-50",
+        "cursor-pointer transition-[background-color,filter] select-none disabled:cursor-default disabled:opacity-50",
         props.class,
       )}
       {...rest}

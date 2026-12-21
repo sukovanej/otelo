@@ -1,5 +1,5 @@
 import { type SearchParams, useNavigate, useSearchParams } from "@solidjs/router";
-import { createSignal, latest, Match, Show, snapshot, Switch, useContext } from "solid-js";
+import { createSignal, latest, Match, Show, Switch, useContext } from "solid-js";
 
 import { toQueryString, type SpanSort, type Spans, type Traces, type TraceSpan } from "@otelo/api";
 import { EmptyMessage } from "@otelo/ui";
@@ -8,6 +8,7 @@ import { ApiContext } from "../../api";
 import { formatCount } from "../../count";
 import { createListState, usePageKeys } from "../../list";
 import ListContent from "../../ListContent";
+import { createPanelState } from "../../panel";
 import { addTerm } from "../../query";
 import QueryBar from "../../QueryBar";
 import { SPAN_SORT_DESCRIPTIONS, SPAN_SORTS } from "../sort";
@@ -58,11 +59,11 @@ export default function TracesPage() {
   });
 
   // The span stays open when a reload or another query no longer brings it.
-  // A snapshot, since a reload merges the next answer into the rows by position.
-  const [selectedSpan, setSelectedSpan] = createSignal<TraceSpan>();
-  const selectSpan = (span: TraceSpan | undefined) => setSelectedSpan(span && snapshot(span));
+  const spanPanel = createPanelState<TraceSpan>();
+  const selectSpan = (span: TraceSpan | undefined) =>
+    span ? spanPanel.openPanel(span) : spanPanel.closePanel();
   const selectedKey = () => {
-    const span = selectedSpan();
+    const span = spanPanel.item();
     return span && toSpanKey(span);
   };
 
@@ -75,7 +76,7 @@ export default function TracesPage() {
   const navigate = useNavigate();
 
   let queryInput: HTMLInputElement | undefined;
-  usePageKeys({ queryInput: () => queryInput, onEscape: () => setSelectedSpan(undefined) });
+  usePageKeys({ queryInput: () => queryInput, onEscape: spanPanel.closePanel });
 
   const sort = () => list.sortOrder() ?? "newest";
   const describeMoreMatching = (next: string | null) =>
@@ -104,7 +105,7 @@ export default function TracesPage() {
             {(body) => (
               <>
                 {formatCount(body().traces.length, "trace")}
-                {describeMoreMatching(body().next)}
+                <span class="max-md:hidden">{describeMoreMatching(body().next)}</span>
               </>
             )}
           </Match>
@@ -112,7 +113,7 @@ export default function TracesPage() {
             {(body) => (
               <>
                 {formatCount(body().spans.length, "span")}
-                {describeMoreMatching(body().next)}
+                <span class="max-md:hidden">{describeMoreMatching(body().next)}</span>
               </>
             )}
           </Match>
@@ -126,13 +127,13 @@ export default function TracesPage() {
         signal="spans"
         singularNoun="span"
         panel={
-          <Show when={list.view() === "spans" && selectedSpan()}>
+          <Show when={list.view() === "spans" && spanPanel.item()}>
             {(span) => (
               <SpanPanel
                 span={span()}
                 onFilter={list.addTerm}
                 onOpenTrace={(openedSpan) => openTrace(openedSpan.trace_id, openedSpan.span_id)}
-                onClose={() => setSelectedSpan(undefined)}
+                onClose={spanPanel.closePanel}
               />
             )}
           </Show>

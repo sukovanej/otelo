@@ -124,7 +124,7 @@ export default function ServicePage() {
               Services
             </a>
             <span class="text-muted">/</span>
-            <h1 class="m-0 min-w-0 font-mono text-md font-semibold">
+            <h1 class="m-0 min-w-0 font-mono text-lg font-semibold">
               <Errored fallback={<ServiceName name={name()} resource={{}} />}>
                 <ServiceName name={name()} resource={service()?.resource ?? {}} />
               </Errored>
