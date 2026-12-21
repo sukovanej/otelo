@@ -1,6 +1,6 @@
 use otelo_indexed_storage::AttributeValue;
 use rusqlite::ToSql;
-use rusqlite::types::{FromSql, FromSqlResult, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlResult, ValueRef};
 use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -70,8 +70,8 @@ macro_rules! row_id {
         pub struct $name(pub i64);
 
         impl ToSql for $name {
-            fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-                self.0.to_sql()
+            fn to_sql(&self, assign: Assign<'_>) -> rusqlite::Result<()> {
+                self.0.to_sql(assign)
             }
         }
 

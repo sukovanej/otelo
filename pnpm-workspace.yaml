@@ -4,27 +4,35 @@ packages:
 # One version of each shared dependency for every package. The Solid 2 adapter of TanStack
 # Query is a release candidate, so it is pinned exactly.
 catalog:
-  "@fontsource/ibm-plex-mono": ^5.3.0
-  "@fontsource/ibm-plex-sans": ^5.3.0
-  "@solidjs/diagnostics": ^2.0.4
+  "@fontsource/ibm-plex-mono": ^5.3.2
+  "@fontsource/ibm-plex-sans": ^5.3.1
+  # Solid stays on 2.0.4, with @solidjs/signals held below: since 2.0.5 the router's own memos raise
+  # RUN_WITH_ANCESTOR_OWNER, https://github.com/solidjs/solid-router/issues/760.
+  "@solidjs/diagnostics": 2.0.4
   "@solidjs/router": ^2.0.1
   "@solidjs/vite-plugin": ^3.0.1
-  "@solidjs/web": ^2.0.4
+  "@solidjs/web": 2.0.4
   "@tailwindcss/vite": ^4.3.5
   "@tanstack/solid-query": 6.0.0-rc.6
-  "@types/node": ^26.6.11
+  "@types/node": ^26.6.12
   # vitest and its Playwright provider stay on 5.0: in 5.1 a click can reach the iframe of the
   # previous test file, https://github.com/vitest-dev/vitest/issues/11876.
   "@vitest/browser-playwright": ~5.0.5
-  oxfmt: ^0.81.0
-  oxlint: ^1.96.0
-  oxlint-tsgolint: ^7.0.2009
-  playwright: ^1.65.2
-  solid-js: ^2.0.4
+  oxfmt: ^0.83.0
+  oxlint: ^1.98.0
+  oxlint-tsgolint: ^7.1.2000
+  playwright: ^1.66.1
+  solid-js: 2.0.4
   tailwindcss: ^4.3.5
-  typescript: ^7.0.2
-  vite: ^8.4.1
+  typescript: ^7.1.2
+  vite: ^8.4.4
   vitest: ~5.0.5
+
+# solid-js 2.0.4 depends on @solidjs/signals ^2.0.4, which installs the newest signals. The
+# router warning comes from signals 2.0.5 and later, so signals stays on 2.0.4 with the rest
+# of Solid.
+overrides:
+  "@solidjs/signals": 2.0.4
 
 # Wait an hour before installing a new release, not the day pnpm defaults to, so
 # new versions arrive fast and a hijacked release caught in its first hour never does.

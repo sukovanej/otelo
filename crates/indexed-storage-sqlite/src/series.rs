@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use otelo_indexed_storage::{MetricKind, Temporality};
-use rusqlite::types::{FromSql, FromSqlResult, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlResult, ValueRef};
 use rusqlite::{OptionalExtension, ToSql, Transaction, params};
 use twox_hash::XxHash3_64;
 
@@ -12,8 +12,8 @@ pub const MAX_SERIES_PER_METRIC: i64 = 1000;
 pub struct ResourceId(i64);
 
 impl ToSql for ResourceId {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, assign: Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(assign)
     }
 }
 
@@ -27,8 +27,8 @@ impl FromSql for ResourceId {
 pub struct MetricSeriesId(i64);
 
 impl ToSql for MetricSeriesId {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, assign: Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(assign)
     }
 }
 

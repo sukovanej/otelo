@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use jiff::civil::{Date, date};
 use rusqlite::ToSql;
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ValueRef};
 
 const NANOS_PER_DAY: i64 = 86_400 * 1_000_000_000;
 const UNIX_EPOCH_DATE: Date = date(1970, 1, 1);
@@ -64,7 +64,7 @@ impl FromSql for Day {
 }
 
 impl ToSql for Day {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(ToSqlOutput::from(self.to_string()))
+    fn to_sql(&self, assign: Assign<'_>) -> rusqlite::Result<()> {
+        assign.assign_transient_text(self.to_string())
     }
 }

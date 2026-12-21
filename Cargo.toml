@@ -20,7 +20,7 @@ flate2 = "1"
 futures-util = { version = "0.3.34", default-features = false }
 getrandom = "0.4"
 insta = { version = "1.49", features = ["glob"] }
-jiff = "1.1.0"
+jiff = "1.1.1"
 keyring = "4.2.0"
 opentelemetry = "0.33"
 opentelemetry-appender-tracing = "0.33"
@@ -29,11 +29,11 @@ opentelemetry-proto = { version = "0.33", default-features = false, features = [
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace", "logs", "internal-logs"] }
 prost = "0.14"
 rpassword = "7.5.5"
-rusqlite = { version = "0.43.0", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 semver = "1.0.28"
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 sha2 = "0.11"
 tar = "0.4"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "network"] }
@@ -48,12 +48,12 @@ otelo-indexed-storage = { path = "crates/indexed-storage" }
 otelo-indexed-storage-sqlite = { path = "crates/indexed-storage-sqlite" }
 otelo-update = { path = "crates/update" }
 tempfile = "3.27.0"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "signal"] }
 tokio-util = "0.7.20"
 tonic = { version = "0.14", default-features = false, features = ["server", "router", "gzip"] }
-tracing = "0.1.44"
+tracing = "0.1.45"
 tracing-opentelemetry = { version = "0.34", default-features = false }
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 ureq = { version = "3.6.0", features = ["json"] }
 utoipa = "6.0.0"
 utoipa-axum = "0.3.0"
