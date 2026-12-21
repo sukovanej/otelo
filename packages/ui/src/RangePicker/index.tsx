@@ -116,7 +116,7 @@ export default function RangePicker(props: RangePickerProps) {
   };
 
   return (
-    <div ref={pickerPopover.rootRef} class="relative flex items-center gap-1.5">
+    <div ref={pickerPopover.rootRef} class="relative flex items-center gap-1.5 max-md:flex-1">
       <div class="flex grow">
         <button
           type="button"

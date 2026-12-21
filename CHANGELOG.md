@@ -25,6 +25,9 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - The metrics page shows either the list of names or one metric, with a link
     back to the list.
   - A trace and the widget editor fill the screen.
+  - A dashboard's header takes two rows: its name with the + and ⋯ buttons,
+    then the range picker. The description field shows only on a wider
+    screen.
   - The range picker fills its row, and shows the day of a past range above
     its times, without seconds.
 
