@@ -1,6 +1,6 @@
 mod common;
 
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use common::{
     Receiver, open_telemetry_file, query_first_column, read_logs_oldest_first,
@@ -167,13 +167,19 @@ fn send_each_signal(receiver: &Receiver, transport: Transport) {
         .build();
 
     let tracer = tracer_provider.tracer("shop-test");
+    // Two readings of the wall clock can be equal, and then the child, exported first, sorts first.
+    let root_started_at = SystemTime::now() - Duration::from_secs(1);
     let root = tracer
         .span_builder("GET /cart")
         .with_kind(SpanKind::Server)
+        .with_start_time(root_started_at)
         .with_attributes([KeyValue::new("http.route", "/cart")])
         .start(&tracer);
     let context = Context::current_with_span(root);
-    let mut child = tracer.start_with_context("SELECT cart", &context);
+    let mut child = tracer
+        .span_builder("SELECT cart")
+        .with_start_time(root_started_at + Duration::from_millis(1))
+        .start_with_context(&tracer, &context);
     child.add_event("retry", vec![KeyValue::new("attempt", 2)]);
     child.set_status(Status::error("timeout"));
     child.end();
