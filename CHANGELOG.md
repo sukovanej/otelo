@@ -53,6 +53,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Page titles are larger, dialogs and popovers fade in, and buttons and rows
   show a press.
 - The dashboards list shows one New dashboard button while it is empty.
+- A table's header keeps a top edge while rows scroll under it, so the panel
+  no longer looks cut open at the top.
 - The step buttons of the range picker (‹, ›, −, +, and Now) wait 500 ms after
   the last click before the page reads the new range, so a few quick clicks
   ask the daemon once. The label follows each click at once.
