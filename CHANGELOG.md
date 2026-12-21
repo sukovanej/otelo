@@ -13,7 +13,8 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Tables keep the columns that name a row and its main number, and drop the
     rest. The traces show their time, root span, and duration.
   - The sections sit in a bar at the bottom of the screen, each with its icon
-    and name.
+    and name. The open section takes the accent color and a mark at the
+    bar's top edge.
   - An open log line or span fills the screen, and Close brings the list back.
     Its fields stack their names above their values, and the = and ≠ filter
     buttons show without a hover. Back closes it too.

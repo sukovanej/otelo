@@ -87,17 +87,16 @@ export default function App(props: RouteSectionProps) {
       <main class="flex min-h-0 flex-1 flex-col bg-page">{props.children}</main>
       <nav
         aria-label="Sections"
-        class="grid shrink-0 grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+        class="grid shrink-0 grid-cols-5 border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <For each={SECTIONS}>
           {(section) => (
             <a
               href={section.href}
-              class="group flex h-14 flex-col items-center justify-center gap-1 text-2xs text-muted select-none active:bg-hover data-active:font-medium data-active:text-ink"
+              class="group relative flex h-13 flex-col items-center justify-center gap-1 text-[11px] leading-none font-medium text-muted transition-colors select-none active:opacity-60 data-active:text-accent"
             >
-              <span class="flex h-7 w-12 items-center justify-center rounded-full transition-colors group-data-active:bg-active group-data-active:text-accent">
-                <section.icon />
-              </span>
+              <span class="absolute top-0 h-0.5 w-8 rounded-b-full bg-accent opacity-0 transition-opacity group-data-active:opacity-100" />
+              <section.icon size={20} />
               <span>{section.label}</span>
             </a>
           )}
