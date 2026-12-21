@@ -21,8 +21,8 @@ pub const SPAN_SUMMARY_TABLES: [&str; 2] = ["span_minute_summaries", "span_hour_
 pub struct SpanSummaryKeyId(pub i64);
 
 impl rusqlite::ToSql for SpanSummaryKeyId {
-    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
-        self.0.to_sql()
+    fn to_sql(&self, assign: rusqlite::types::Assign<'_>) -> rusqlite::Result<()> {
+        self.0.to_sql(assign)
     }
 }
 
