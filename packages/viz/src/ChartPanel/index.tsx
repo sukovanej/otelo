@@ -37,17 +37,6 @@ export default function ChartPanel<S extends TimeSeries>(props: ChartPanelProps<
     if (!series) return undefined;
     return props.drawSeriesLabel ? props.drawSeriesLabel(series) : series.label;
   };
-  const legend = () => (
-    <Show when={props.series.length > 1}>
-      <ChartPanelLegend
-        series={props.series}
-        kind={props.kind}
-        isolatedIndex={isolatedIndex()}
-        drawLabel={drawSeriesLabelAt}
-        onIsolate={isolateSeries}
-      />
-    </Show>
-  );
   return (
     <Panel
       title={props.title}
@@ -55,23 +44,40 @@ export default function ChartPanel<S extends TimeSeries>(props: ChartPanelProps<
       fill={props.fill}
       singleLineHeader={props.singleLineHeader}
       actionsOnHover={props.actionsOnHover}
-      legend={legend()}
       actions={props.actions}
     >
-      <div class={["pt-3", { "flex min-h-0 flex-1 flex-col": props.fill }]}>
-        <TimeChart
-          label={props.title}
-          frame={props.frame}
-          series={props.series}
-          kind={props.kind}
-          unit={props.unit}
-          isolatedIndex={isolatedIndex()}
-          drawLabel={drawSeriesLabelAt}
-          loading={props.loading}
-          emptyMessage={props.emptyMessage}
-          height={props.fill ? "fill" : "fixed"}
-          onZoom={props.onZoom}
-        />
+      <div
+        class={[
+          "flex gap-3 pt-3 @max-[30rem]/panel:flex-col-reverse @max-[30rem]/panel:gap-1.5",
+          { "min-h-0 flex-1": props.fill },
+        ]}
+      >
+        <Show when={props.series.length > 1}>
+          <div class="-ml-1.5 w-max max-w-[30%] shrink-0 overflow-y-auto @max-[30rem]/panel:-mx-1.5 @max-[30rem]/panel:max-h-16 @max-[30rem]/panel:w-auto @max-[30rem]/panel:max-w-none">
+            <ChartPanelLegend
+              series={props.series}
+              kind={props.kind}
+              isolatedIndex={isolatedIndex()}
+              drawLabel={drawSeriesLabelAt}
+              onIsolate={isolateSeries}
+            />
+          </div>
+        </Show>
+        <div class={["min-w-0 flex-1", { "flex min-h-0 flex-col": props.fill }]}>
+          <TimeChart
+            label={props.title}
+            frame={props.frame}
+            series={props.series}
+            kind={props.kind}
+            unit={props.unit}
+            isolatedIndex={isolatedIndex()}
+            drawLabel={drawSeriesLabelAt}
+            loading={props.loading}
+            emptyMessage={props.emptyMessage}
+            height={props.fill ? "fill" : "fixed"}
+            onZoom={props.onZoom}
+          />
+        </div>
       </div>
     </Panel>
   );

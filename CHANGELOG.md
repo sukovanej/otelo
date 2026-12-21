@@ -38,18 +38,18 @@ the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - In dark mode the page is darker than the bars and panels on it. In light
   mode the warn, info, error, success, and accent colors are darker, so badge
   text passes WCAG AA contrast.
-- A chart's legend sits in its panel's header, beside the title, so the plot
-  gets the height the legend took under it. A long legend wraps onto more
-  lines, and the title and the buttons stay on its first line. In a narrow
-  panel it takes its own row under the title.
+- A chart's legend sits to the left of the plot, as a column that scrolls
+  when it is taller than the plot, instead of under it. In a narrow panel it
+  stays under the plot, at most three rows tall.
+- On a touch screen a panel's header stays as short as on a desktop. Its
+  buttons keep their 36 px height and reach over the header's padding.
 - A value widget two rows tall shows its number in the middle of the box, a
   little smaller, and without the sparkline.
 - A dashboard no longer shows a Dashboards link above its name. The section
   link leads back to the list.
 - Page titles are larger, dialogs and popovers fade in, and buttons and rows
   show a press.
-- The dashboard page puts its Dashboards link above the name, and the
-  dashboards list shows one New dashboard button while it is empty.
+- The dashboards list shows one New dashboard button while it is empty.
 - The step buttons of the range picker (‹, ›, −, +, and Now) wait 500 ms after
   the last click before the page reads the new range, so a few quick clicks
   ask the daemon once. The label follows each click at once.
