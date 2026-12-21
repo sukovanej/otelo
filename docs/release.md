@@ -27,7 +27,7 @@ A canary build of `0.4.0` is `0.4.1-canary.57`: the next patch, then the run num
 
 ## Changelog
 
-`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com). Write each section by hand. cargo-dist takes the notes of the GitHub release from the section of the version, so the release page shows that section.
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com). Write each section by hand. cargo-dist takes the notes of the GitHub release from the section of the version, so the release page shows that section. Keep each paragraph and each list item on one line, because GitHub shows every newline of a release as a line break.
 
 ```md
 ## [0.0.2](https://github.com/sukovanej/otelo/compare/v0.0.1...v0.0.2) - 2026-10-10
