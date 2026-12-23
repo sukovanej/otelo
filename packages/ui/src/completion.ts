@@ -34,3 +34,19 @@ export function applySuggestion(text: string, suggestion: Suggestion): AppliedSu
     cursor: start + suggestion.text.length,
   };
 }
+
+// The typed word can be a shorter name than the most common one that starts with it.
+export function findPreferredSuggestionIndex(
+  text: string,
+  suggestions: ReadonlyArray<Suggestion>,
+): number {
+  const index = suggestions.findIndex((suggestion) => {
+    const typedWord = text.slice(toUtf16(text, suggestion.start), toUtf16(text, suggestion.end));
+    return typedWord !== "" && stripQuotes(typedWord) === stripQuotes(suggestion.text);
+  });
+  return Math.max(0, index);
+}
+
+function stripQuotes(word: string): string {
+  return word.replace(/^["']|["']$/g, "");
+}

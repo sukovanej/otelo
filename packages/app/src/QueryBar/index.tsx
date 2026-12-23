@@ -2,10 +2,12 @@ import type { JSX } from "@solidjs/web";
 import { Errored, latest, Show, useContext } from "solid-js";
 
 import type { Signal } from "@otelo/api";
+import { FilterIcon } from "@otelo/icons";
 import { Button, QueryInput, RangePicker, Tabs } from "@otelo/ui";
 
 import { ApiContext } from "../api";
 import { describeFieldOfToken } from "../fieldHelp";
+import type { FilterSidebarState } from "../FilterSidebar";
 import { highlightQuery } from "../highlight";
 import type { ListResult, ListState } from "../list";
 import LiveToggle from "../LiveToggle";
@@ -22,6 +24,7 @@ interface QueryBarProps<V extends string, R extends ListResult<V>, S extends str
   readonly signal: Signal;
   readonly placeholder: string;
   readonly views: ReadonlyArray<ViewOption<V>>;
+  readonly filterSidebar?: FilterSidebarState;
   readonly ref: (input: HTMLInputElement) => void;
   readonly children: JSX.Element;
 }
@@ -43,7 +46,7 @@ export default function QueryBar<V extends string, R extends ListResult<V>, S ex
           }}
         >
           <QueryInput
-            value={latest(list().draftQuery)}
+            value={list().shownQuery()}
             highlight={highlightQuery}
             complete={(query, cursorInChars, abort) =>
               api
@@ -99,6 +102,21 @@ export default function QueryBar<V extends string, R extends ListResult<V>, S ex
         />
       }
     >
+      <Show when={props.filterSidebar}>
+        {(sidebar) => (
+          <Button
+            variant="ghost"
+            class="flex items-center gap-1.5 aria-pressed:bg-active aria-pressed:text-ink"
+            aria-pressed={sidebar().open() ? "true" : "false"}
+            aria-label="Filters"
+            title={sidebar().open() ? "Hide the filters" : "Show the filters"}
+            onClick={() => sidebar().setOpen(!sidebar().open())}
+          >
+            <FilterIcon size={14} />
+            <span class="max-md:hidden">Filters</span>
+          </Button>
+        )}
+      </Show>
       <Show when={props.views.length > 1}>
         <Tabs
           label="View"

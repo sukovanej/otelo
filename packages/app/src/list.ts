@@ -23,8 +23,11 @@ export interface ListState<V extends string, R extends ListResult<V>, S extends 
   readonly sortOrder: () => S | undefined;
   readonly live: () => boolean;
   readonly draftQuery: () => string;
+  // The draft as the query field shows it, also while the answer to a change loads.
+  readonly shownQuery: () => string;
   readonly setDraftQuery: (query: string) => void;
   readonly runDraftQuery: () => void;
+  readonly runQuery: (query: string) => void;
   readonly addTerm: (term: string, view?: V) => void;
   readonly setView: (view: V) => void;
   readonly setSortOrder: (sort: S) => void;
@@ -128,10 +131,15 @@ export function createListState<
     sortOrder,
     live,
     draftQuery,
+    shownQuery: () => latest(draftQuery),
     setDraftQuery,
     runDraftQuery: () => {
       if (draftQuery() === query()) fetched.reload();
       else setParams({ q: draftQuery() || undefined });
+    },
+    runQuery: (newQuery) => {
+      setDraftQuery(newQuery);
+      setParams({ q: newQuery || undefined });
     },
     addTerm: (term, newView = latest(view)) =>
       setParams({ q: addTerm(latest(query), term), view: toViewParam(newView) }),

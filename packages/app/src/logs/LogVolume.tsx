@@ -1,14 +1,13 @@
 import { createMemo, untrack, useContext } from "solid-js";
 
-import type { AttributeValue, LogCounts } from "@otelo/api";
+import type { LogCounts } from "@otelo/api";
 import type { LevelName } from "@otelo/ui";
 import type { SeriesColor, TimeSeries } from "@otelo/viz";
 
 import { ApiContext } from "../api";
 import ListVolume, { type Volume, type VolumeRange } from "../ListVolume";
 import { toTimeFrame } from "../services/frame";
-import { createWholeRangeFetch } from "../services/range";
-import { parseLevelName } from "./level";
+import { createLevelCountsFetch, readLevelName } from "./level-counts";
 
 const STACKED_LEVELS: ReadonlyArray<LevelName> = [
   "FATAL",
@@ -37,12 +36,11 @@ interface LogVolumeProps {
 
 export default function LogVolume(props: LogVolumeProps) {
   const api = useContext(ApiContext);
-  const fetched = createWholeRangeFetch(
-    untrack(() => props.range),
+  const fetched = createLevelCountsFetch(
+    api,
     "log-volume",
-    () => ({ q: props.query.trim() }),
-    (key, signal) =>
-      api.getLogCounts({ q: key.q, since: key.since, until: key.until, by: "level" }, signal),
+    untrack(() => props.range),
+    () => props.query,
   );
   const volume = createMemo(() => {
     const answer = fetched.data();
@@ -71,8 +69,4 @@ function toLogVolume(answer: LogCounts): Volume {
     return values ? [{ label: level, values, color: LEVEL_COLORS[level] }] : [];
   });
   return { frame: toTimeFrame(answer), series };
-}
-
-function readLevelName(value: AttributeValue | undefined): LevelName {
-  return (typeof value === "string" && parseLevelName(value)) || "UNSPECIFIED";
 }

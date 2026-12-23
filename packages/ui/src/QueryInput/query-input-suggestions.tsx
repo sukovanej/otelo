@@ -46,7 +46,8 @@ export default function QueryInputSuggestions(props: QueryInputSuggestionsProps)
               // Keeps the focus in the input.
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => props.onTake(suggestion)}
-              onMouseEnter={() => props.onPoint(index())}
+              // A list that opens under a resting pointer keeps its own active suggestion.
+              onMouseMove={() => props.onPoint(index())}
             >
               <span class="truncate whitespace-pre font-mono">{suggestion.text}</span>
               <span class="text-2xs text-muted">{suggestion.kind}</span>

@@ -1,5 +1,3 @@
-export const NO_ITEM = -1;
-
 interface KeyPress {
   readonly key: string;
   readonly ctrlKey: boolean;
@@ -16,16 +14,8 @@ export function toListStep(keyPress: KeyPress): ListStep {
   return 0;
 }
 
-export function moveListIndex(
-  index: number,
-  step: number,
-  count: number,
-  hasNoItemStop = false,
-): number {
-  const lowestIndex = hasNoItemStop ? NO_ITEM : 0;
-  const stopCount = count - lowestIndex;
-  if (stopCount <= 0) return lowestIndex;
-  return ((((index - lowestIndex + step) % stopCount) + stopCount) % stopCount) + lowestIndex;
+export function moveListIndex(index: number, step: number, count: number): number {
+  return count <= 0 ? 0 : (((index + step) % count) + count) % count;
 }
 
 function isCtrlLetter(keyPress: KeyPress, letter: string): boolean {

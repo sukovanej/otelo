@@ -214,8 +214,10 @@ pub fn complete_query(
         ExpectedNext::HasField => matching.push_fields(signal, catalog, context, false),
         ExpectedNext::HasClose => matching.push_keyword(")"),
         ExpectedNext::AfterTerm => {
-            matching.push_keyword("and");
-            matching.push_keyword("or");
+            if word_at_cursor.is_some() || input[..cursor].ends_with(char::is_whitespace) {
+                matching.push_keyword("and");
+                matching.push_keyword("or");
+            }
             if open_parens > 0 {
                 matching.push_keyword(")");
             }

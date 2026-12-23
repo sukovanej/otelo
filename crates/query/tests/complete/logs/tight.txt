@@ -4,3 +4,6 @@ level>=|
 level>=w|
 http.route=/m|
 (user.id=7)|
+http.route="/login"|
+(http.route="/login"|
+http.route="/login" |

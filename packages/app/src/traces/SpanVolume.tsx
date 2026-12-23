@@ -5,7 +5,7 @@ import type { SpanGroups } from "@otelo/api";
 import { ApiContext } from "../api";
 import ListVolume, { type Volume, type VolumeRange } from "../ListVolume";
 import { toTimeFrame } from "../services/frame";
-import { createWholeRangeFetch } from "../services/range";
+import { createSpanVolumeFetch } from "./span-volume-fetch";
 
 interface SpanVolumeProps {
   readonly query: string;
@@ -14,12 +14,11 @@ interface SpanVolumeProps {
 
 export default function SpanVolume(props: SpanVolumeProps) {
   const api = useContext(ApiContext);
-  const fetched = createWholeRangeFetch(
-    untrack(() => props.range),
+  const fetched = createSpanVolumeFetch(
+    api,
     "span-volume",
-    () => ({ q: props.query.trim() }),
-    (key, signal) =>
-      api.getSpanGroups({ q: key.q, since: key.since, until: key.until, limit: 1 }, signal),
+    untrack(() => props.range),
+    () => props.query,
   );
   const volume = createMemo(() => {
     const answer = fetched.data();
