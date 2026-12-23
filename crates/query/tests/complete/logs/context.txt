@@ -1,6 +1,6 @@
 service = "caddy" and |
 service = "caddy" and http.|
-service = "caddy" http.route = |
+service = "caddy" and http.route = |
 service = "caddy" or |
 (service = "caddy" or level = warn) and |
 service = "caddy" and (level = warn or |

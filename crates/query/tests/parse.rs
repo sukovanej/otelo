@@ -84,9 +84,9 @@ fn parses_the_example() {
 }
 
 #[test]
-fn and_binds_tighter_than_or_and_terms_join_with_and() {
+fn and_binds_tighter_than_or() {
     assert_eq!(
-        parse_and_print(Signal::Logs, "a = 1 or b = 2 c = 3"),
+        parse_and_print(Signal::Logs, "a = 1 or b = 2 and c = 3"),
         "a = 1 OR b = 2 AND c = 3"
     );
     assert_eq!(
@@ -98,7 +98,7 @@ fn and_binds_tighter_than_or_and_terms_join_with_and() {
 #[test]
 fn resolves_builtins_per_signal_and_the_prefixes() {
     let query = parse_query(
-        "name = x resource.host.name = y attr.level = z",
+        "name = x and resource.host.name = y and attr.level = z",
         Signal::Logs,
     )
     .unwrap();
@@ -110,7 +110,7 @@ fn resolves_builtins_per_signal_and_the_prefixes() {
             &Field::Attribute("level".into()),
         ]
     );
-    let query = parse_query("name = x `odd key` = 1", Signal::Spans).unwrap();
+    let query = parse_query("name = x and `odd key` = 1", Signal::Spans).unwrap();
     assert_eq!(
         query.fields(),
         [
@@ -119,7 +119,10 @@ fn resolves_builtins_per_signal_and_the_prefixes() {
         ]
     );
     assert_eq!(
-        parse_and_print(Signal::Logs, "attr.level = 1 `a b` = 2 attr.and = 3"),
+        parse_and_print(
+            Signal::Logs,
+            "attr.level = 1 and `a b` = 2 and attr.and = 3"
+        ),
         "attr.level = 1 AND `a b` = 2 AND attr.and = 3"
     );
 }
@@ -129,7 +132,7 @@ fn parses_every_operator_and_value() {
     assert_eq!(
         parse_and_print(
             Signal::Spans,
-            r#"duration >= 1.5s status != error error = true x < -2.5 body ~ 'a "b"' has(db.system) k in (1, "two", three)"#,
+            r#"duration >= 1.5s and status != error and error = true and x < -2.5 and body ~ 'a "b"' and has(db.system) and k in (1, "two", three)"#,
         ),
         r#"duration >= 1500000000ns AND status != "error" AND error = true AND x < -2.5 AND attr.body ~ "a \"b\"" AND has(db.system) AND k in (1, "two", "three")"#
     );
@@ -140,6 +143,22 @@ fn an_empty_query_keeps_everything() {
     assert_eq!(
         parse_query("  ", Signal::Logs).unwrap(),
         Query::all(Signal::Logs)
+    );
+}
+
+#[test]
+fn terms_need_an_operator_between_them() {
+    assert_eq!(
+        parse_error_message(r#"level = fatal service = "demo-api-gateway""#),
+        "column 15: expected AND, OR, or the end of the query, found \"service\""
+    );
+    assert_eq!(
+        parse_error_message("(a = 1 b = 2)"),
+        "column 8: expected AND, OR, or ), found \"b\""
+    );
+    assert_eq!(
+        parse_error_message("a = 1 not b = 2"),
+        "column 7: expected AND, OR, or the end of the query, found \"not\""
     );
 }
 
@@ -159,7 +178,7 @@ fn says_where_and_what_is_wrong() {
     );
     assert_eq!(
         parse_error_message("(a = 1"),
-        "column 7: expected ), found the end of the query"
+        "column 7: expected AND, OR, or ), found the end of the query"
     );
     assert_eq!(
         parse_error_message("a = \"open"),

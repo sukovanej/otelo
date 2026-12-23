@@ -237,7 +237,7 @@ test("ticking levels and services builds the query, and a typed query ticks them
     await userEvent.click(findCheckbox("worker"));
     await expect
       .poll(() => sentQueries.at(-1))
-      .toBe('level in (error, warn) service in ("api", "worker")');
+      .toBe('level in (error, warn) AND service in ("api", "worker")');
 
     await userEvent.click(filters.getByRole("button", { name: "Clear Level" }));
     await expect.poll(() => sentQueries.at(-1)).toBe('service in ("api", "worker")');

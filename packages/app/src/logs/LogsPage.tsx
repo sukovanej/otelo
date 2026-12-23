@@ -83,7 +83,7 @@ export default function LogsPage() {
       <QueryBar
         list={list}
         signal="logs"
-        placeholder='level >= warn service = "api" body ~ "payment failed"'
+        placeholder='level >= warn AND service = "api" AND body ~ "payment failed"'
         views={VIEWS}
         filterSidebar={filterSidebar}
         ref={(el) => (queryInput = el)}

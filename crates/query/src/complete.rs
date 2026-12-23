@@ -221,9 +221,6 @@ pub fn complete_query(
             if open_parens > 0 {
                 matching.push_keyword(")");
             }
-            if !matching.lowercase_prefix.is_empty() {
-                matching.push_fields(signal, catalog, context, true);
-            }
         }
     }
     matching.suggestions.truncate(MAX_SUGGESTIONS);
@@ -260,12 +257,10 @@ fn field_of_term_at_cursor(
         ExpectedNext::Operator(field)
         | ExpectedNext::Value(field)
         | ExpectedNext::InValue(field) => Some(field.clone()),
-        ExpectedNext::Term | ExpectedNext::AfterTerm | ExpectedNext::HasField => {
-            match &word_at_cursor?.token_type {
-                TokenType::Word(word) if !is_keyword(word) => Some(resolve_field(signal, word)),
-                _ => None,
-            }
-        }
+        ExpectedNext::Term | ExpectedNext::HasField => match &word_at_cursor?.token_type {
+            TokenType::Word(word) if !is_keyword(word) => Some(resolve_field(signal, word)),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -380,7 +375,7 @@ fn expected_after_tokens(tokens: &[Token], signal: Signal) -> Option<(ExpectedNe
             _ => None,
         };
         expected = match (expected, token_type) {
-            (ExpectedNext::AfterTerm, TokenType::Word(_))
+            (ExpectedNext::AfterTerm | ExpectedNext::Value(_), TokenType::Word(_))
                 if matches!(word.as_deref(), Some("and" | "or")) =>
             {
                 ExpectedNext::Term
@@ -389,12 +384,7 @@ fn expected_after_tokens(tokens: &[Token], signal: Signal) -> Option<(ExpectedNe
                 open_parens -= 1;
                 ExpectedNext::AfterTerm
             }
-            // A term right after another joins it with AND.
-            (ExpectedNext::Term, _)
-            | (
-                ExpectedNext::AfterTerm,
-                TokenType::Word(_) | TokenType::Backticked { .. } | TokenType::OpenParen,
-            ) => expected_after_term_start(
+            (ExpectedNext::Term, _) => expected_after_term_start(
                 token_type,
                 word.as_deref(),
                 tokens.get(index + 1),

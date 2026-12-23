@@ -28,14 +28,14 @@ describe("applySuggestion", () => {
   });
 
   test("keeps the text that follows", () => {
-    const next = applySuggestion('x = "/l" y = 1', {
+    const next = applySuggestion('x = "/l" and y = 1', {
       text: '"/languages"',
       start: 4,
       end: 8,
       kind: "value",
       detail: "40",
     });
-    expect(next).toEqual({ text: 'x = "/languages" y = 1', cursor: 16 });
+    expect(next).toEqual({ text: 'x = "/languages" and y = 1', cursor: 16 });
     expect(
       applySuggestion("a in (x)", { text: "y", start: 6, end: 7, kind: "value", detail: null })
         .text,

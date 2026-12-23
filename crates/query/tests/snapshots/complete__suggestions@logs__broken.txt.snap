@@ -11,3 +11,6 @@ input_file: crates/query/tests/complete/logs/broken.txt
 
 > a ! |
 (none)
+
+> service = "caddy" http.route = |
+(none)

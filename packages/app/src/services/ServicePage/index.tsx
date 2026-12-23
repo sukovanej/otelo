@@ -86,13 +86,13 @@ export default function ServicePage() {
   const fetchedErrorTraces = createRangeFetch(
     range,
     "traces",
-    () => ({ q: `${serviceTerm()} error = true`, limit: 10 }),
+    () => ({ q: `${serviceTerm()} AND error = true`, limit: 10 }),
     api.getTraces,
   );
   const fetchedErrorLogs = createRangeFetch(
     range,
     "log-groups",
-    () => ({ q: `${serviceTerm()} level >= error`, limit: 10 }),
+    () => ({ q: `${serviceTerm()} AND level >= error`, limit: 10 }),
     api.getLogGroups,
   );
 
@@ -214,7 +214,7 @@ export default function ServicePage() {
                     description="The newest traces with a failed span of the service"
                     flush
                     actions={
-                      <a href={linkToTraces(`${serviceTerm()} error = true`)} class={link}>
+                      <a href={linkToTraces(`${serviceTerm()} AND error = true`)} class={link}>
                         All failed traces
                       </a>
                     }
@@ -253,7 +253,7 @@ export default function ServicePage() {
                     flush
                     actions={
                       <a
-                        href={linkToLogs(`${serviceTerm()} level >= error`, "groups")}
+                        href={linkToLogs(`${serviceTerm()} AND level >= error`, "groups")}
                         class={link}
                       >
                         All error logs
@@ -280,7 +280,7 @@ export default function ServicePage() {
                               groups={logGroups().groups}
                               onShowLines={(term) =>
                                 navigate(
-                                  linkToLogs(addTerm(`${serviceTerm()} level >= error`, term)),
+                                  linkToLogs(addTerm(`${serviceTerm()} AND level >= error`, term)),
                                 )
                               }
                             />

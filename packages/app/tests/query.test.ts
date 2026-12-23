@@ -53,18 +53,18 @@ test("writeLiteral writes scalars and skips the rest", () => {
 describe("addTerm", () => {
   test("joins with AND", () => {
     expect(addTerm("", "a = 1")).toBe("a = 1");
-    expect(addTerm("  b = 2 ", "a = 1")).toBe("b = 2 a = 1");
+    expect(addTerm("  b = 2 ", "a = 1")).toBe("b = 2 AND a = 1");
   });
 
   test("keeps a query that ends in the term", () => {
-    expect(addTerm("b = 2 a = 1", "a = 1")).toBe("b = 2 a = 1");
+    expect(addTerm("b = 2 AND a = 1", "a = 1")).toBe("b = 2 AND a = 1");
   });
 
   test("wraps a query with a top-level OR", () => {
-    expect(addTerm("a = 1 or b = 2", "c = 3")).toBe("(a = 1 or b = 2) c = 3");
-    expect(addTerm("(a = 1 OR b = 2)", "c = 3")).toBe("(a = 1 OR b = 2) c = 3");
-    expect(addTerm('body ~ "this or that"', "c = 3")).toBe('body ~ "this or that" c = 3');
-    expect(addTerm("color = 1", "c = 3")).toBe("color = 1 c = 3");
+    expect(addTerm("a = 1 or b = 2", "c = 3")).toBe("(a = 1 or b = 2) AND c = 3");
+    expect(addTerm("(a = 1 OR b = 2)", "c = 3")).toBe("(a = 1 OR b = 2) AND c = 3");
+    expect(addTerm('body ~ "this or that"', "c = 3")).toBe('body ~ "this or that" AND c = 3');
+    expect(addTerm("color = 1", "c = 3")).toBe("color = 1 AND c = 3");
   });
 });
 
@@ -83,7 +83,7 @@ test("unquoteString reads back what quoteString writes", () => {
 
 describe("findFieldTerm", () => {
   test("reads the operator and the value", () => {
-    expect(findFieldTerm('level>=warn service = "a b"', "service", ["="])).toMatchObject({
+    expect(findFieldTerm('level>=warn AND service = "a b"', "service", ["="])).toMatchObject({
       operator: "=",
       values: ["a b"],
     });
@@ -94,17 +94,19 @@ describe("findFieldTerm", () => {
   });
 
   test("reads each value of a list", () => {
-    const query = 'a = 1 service in ("api", worker) b = 2';
+    const query = 'a = 1 AND service in ("api", worker) AND b = 2';
     const term = findFieldTerm(query, "service", ["in", "="]);
     expect(term?.values).toEqual(["api", "worker"]);
-    expect(replaceFieldTerm(query, term, 'service = "api"')).toBe('a = 1 service = "api" b = 2');
+    expect(replaceFieldTerm(query, term, 'service = "api"')).toBe(
+      'a = 1 AND service = "api" AND b = 2',
+    );
     expect(findFieldTerm('service in ("api"', "service", ["in"])).toBeUndefined();
     expect(findFieldTerm("service in ()", "service", ["in"])).toBeUndefined();
   });
 
   test("skips a term that some matches do not meet", () => {
     expect(findFieldTerm("error = true or level = info", "error", ["="])).toBeUndefined();
-    expect(findFieldTerm("(error = true or a = 1) b = 2", "error", ["="])).toBeUndefined();
+    expect(findFieldTerm("(error = true or a = 1) AND b = 2", "error", ["="])).toBeUndefined();
     expect(findFieldTerm("not error = true", "error", ["="])).toBeUndefined();
     expect(findFieldTerm('service != "api"', "service", ["="])).toBeUndefined();
     expect(findFieldTerm('body ~ "error = true"', "error", ["="])).toBeUndefined();
@@ -120,25 +122,25 @@ test("writeFieldTerm lists several values, compares one, and writes none for non
 describe("replaceFieldTerm", () => {
   test("adds a term the query lacks", () => {
     expect(replaceError("", "error = true")).toBe("error = true");
-    expect(replaceError("a = 1", "error = true")).toBe("a = 1 error = true");
+    expect(replaceError("a = 1", "error = true")).toBe("a = 1 AND error = true");
     expect(replaceError("a = 1 or error = true", "error = true")).toBe(
-      "(a = 1 or error = true) error = true",
+      "(a = 1 or error = true) AND error = true",
     );
   });
 
   test("replaces the term in its place", () => {
-    expect(replaceError("a = 1 error = false b = 2", "error = true")).toBe(
-      "a = 1 error = true b = 2",
+    expect(replaceError("a = 1 AND error = false AND b = 2", "error = true")).toBe(
+      "a = 1 AND error = true AND b = 2",
     );
   });
 
   test("removes the term with the AND that joins it", () => {
     expect(replaceError("error = true", undefined)).toBe("");
-    expect(replaceError("a = 1 error = true b = 2", undefined)).toBe("a = 1 b = 2");
+    expect(replaceError("a = 1 AND error = true AND b = 2", undefined)).toBe("a = 1 AND b = 2");
     expect(replaceError("a = 1 and error = true", undefined)).toBe("a = 1");
     expect(replaceError("error = true AND a = 1", undefined)).toBe("a = 1");
     expect(replaceError("a = 1 and error = true and b = 2", undefined)).toBe("a = 1 and b = 2");
-    expect(replaceError("(a = 1 or b = 2) error = true", undefined)).toBe("(a = 1 or b = 2)");
+    expect(replaceError("(a = 1 or b = 2) AND error = true", undefined)).toBe("(a = 1 or b = 2)");
     expect(replaceError("a = 1", undefined)).toBe("a = 1");
   });
 });

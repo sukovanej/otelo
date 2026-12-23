@@ -110,12 +110,12 @@ pub fn print_service(args: &ServiceArgs) -> anyhow::Result<()> {
     let service_term = format!("service = {}", quote_string(&args.name));
     let routes = fetch_span_groups(
         args,
-        &format!("{service_term} kind = server has(http.request.method)"),
+        &format!("{service_term} AND kind = server AND has(http.request.method)"),
         "http.request.method,http.route",
     )?;
     let queries = fetch_span_groups(
         args,
-        &format!("{service_term} has(db.system.name)"),
+        &format!("{service_term} AND has(db.system.name)"),
         "db.system.name,db.namespace,db.query.text",
     )?;
     match args.client.choose_output_format() {

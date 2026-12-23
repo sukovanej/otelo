@@ -26,7 +26,7 @@ pub struct LogListParams {
     /// The `next` of the page before, to return the page after it. The first
     /// page when missing.
     after: Option<String>,
-    /// The lines to keep, such as `level >= warn service = "api"`. Every line
+    /// The lines to keep, such as `level >= warn AND service = "api"`. Every line
     /// when missing.
     #[serde(rename = "q")]
     #[param(rename = "q")]

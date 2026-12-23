@@ -754,7 +754,7 @@ fn metrics_filter_series_by_attributes_and_resource() {
         ["process.memory.usage"]
     );
     assert_eq!(
-        metric_names_matching("name = process.memory.usage resource.host.name = droplet"),
+        metric_names_matching("name = process.memory.usage AND resource.host.name = droplet"),
         ["process.memory.usage"]
     );
     assert_eq!(
@@ -902,7 +902,7 @@ fn the_catalog_suggests_only_what_the_context_matches() {
         [r#""/languages""#]
     );
     assert_eq!(
-        suggestions_at_end(Signal::Logs, "service = api http.route = \"/m"),
+        suggestions_at_end(Signal::Logs, "service = api AND http.route = \"/m"),
         [r#""/matches""#]
     );
     assert_eq!(

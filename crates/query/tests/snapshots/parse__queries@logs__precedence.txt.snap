@@ -7,7 +7,7 @@ input_file: crates/query/tests/parse/logs/precedence.txt
 http.route = "/matches" OR user.id = 7 AND http.response.status_code = 200
 fields: "http.route" (attribute), "user.id" (attribute), "http.response.status_code" (attribute)
 
-> a = 1 or b = 2 c = 3
+> a = 1 or b = 2 and c = 3
 a = 1 OR b = 2 AND c = 3
 fields: "a" (attribute), "b" (attribute), "c" (attribute)
 
@@ -31,6 +31,6 @@ fields: "a" (attribute)
 a = 1
 fields: "a" (attribute)
 
-> (a = 1 or b = 2) (c = 3 or d = 4)
+> (a = 1 or b = 2) and (c = 3 or d = 4)
 (a = 1 OR b = 2) AND (c = 3 OR d = 4)
 fields: "a" (attribute), "b" (attribute), "c" (attribute), "d" (attribute)

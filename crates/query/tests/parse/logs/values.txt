@@ -19,4 +19,4 @@ a in (1, "two", three)
 has(a)
 has(resource.host.name)
 http.route="/matches" or user.id>=7
-a = -3 b = 3f2b-9d4a
+a = -3 and b = 3f2b-9d4a

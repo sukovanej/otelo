@@ -161,7 +161,7 @@ export function writeTemplateTerm(template: string): string | undefined {
 
 function appendTerm(query: string, term: string): string {
   if (query === "") return term;
-  return hasTopLevelOr(query) ? `(${query}) ${term}` : `${query} ${term}`;
+  return hasTopLevelOr(query) ? `(${query}) AND ${term}` : `${query} AND ${term}`;
 }
 
 function listTokensOfOpenList(tokens: ReadonlyArray<Token>): ReadonlyArray<Token> {

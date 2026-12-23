@@ -203,7 +203,7 @@ test("the errors and the service filters follow each click while the traces load
     await expect.element(errorFilter).toBeChecked();
     await userEvent.click(workerFilter);
     await expect.element(workerFilter).toBeChecked();
-    await expect.poll(() => sentQueries.at(-1)).toBe('error = true service = "worker"');
+    await expect.poll(() => sentQueries.at(-1)).toBe('error = true AND service = "worker"');
 
     traces.releaseAll(SORTED_TRACES);
     await expect.element(page.getByText("1 trace")).toBeInTheDocument();

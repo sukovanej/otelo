@@ -8,13 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- The logs and the traces have a sidebar of filters on their left. Ticking levels and services on the logs, or "Errors only" and services on the traces, builds the query, such as `level in (error, warn) service = "api"`, and a typed query ticks the boxes it names. Each box shows how many lines or spans it stands for under the rest of the query. The Filters button hides the sidebar. Below 768 px it starts hidden and opens over the list.
+- The logs and the traces have a sidebar of filters on their left. Ticking levels and services on the logs, or "Errors only" and services on the traces, builds the query, such as `level in (error, warn) AND service = "api"`, and a typed query ticks the boxes it names. Each box shows how many lines or spans it stands for under the rest of the query. The Filters button hides the sidebar. Below 768 px it starts hidden and opens over the list.
 - Shift+Enter in the query field runs the query as it is, also while the suggestions are open.
 
 ### Changed
 
 - The query field selects its first suggestion, and Enter takes the selected one. Enter runs the query when the suggestions are closed or the word is already written out.
 - Completion suggests `and` and `or` only after a space, not right after a closing quote or parenthesis.
+- A query needs an `AND` or an `OR` between two terms. `level = fatal service = api` used to mean `level = fatal AND service = api`, and is now an error that names the column of the second term. A saved dashboard, a script, or a link with such a query needs the `AND` added.
 
 ## [0.0.9](https://github.com/sukovanej/otelo/compare/v0.0.8...v0.0.9) - 2026-12-21
 

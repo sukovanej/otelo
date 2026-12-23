@@ -121,7 +121,7 @@ test("the series come from the host collector, not from the SDK of the app", asy
   expect(resources.service).toBe('say "hi"');
   expect(resources.cgroupMemory.name).toBe("process.cgroup.memory.usage");
   const hostCollectorQuery = {
-    q: 'service = "say \\"hi\\"" NOT has(resource.telemetry.sdk.name)',
+    q: 'service = "say \\"hi\\"" AND NOT has(resource.telemetry.sdk.name)',
     since: "1h",
     until: "",
     by: "service",

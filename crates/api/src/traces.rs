@@ -28,7 +28,7 @@ pub struct SpanListParams {
     /// The `next` of the page before, to return the page after it. The first
     /// page when missing.
     after: Option<String>,
-    /// The spans to keep, such as `service = "api" duration > 500ms`. Every
+    /// The spans to keep, such as `service = "api" AND duration > 500ms`. Every
     /// span when missing.
     #[serde(rename = "q")]
     #[param(rename = "q")]
@@ -84,7 +84,7 @@ pub struct SpanGroupParams {
     until: Option<String>,
     /// The most groups to return.
     limit: Option<usize>,
-    /// The spans to keep, such as `service = "api" kind = server`. Every span
+    /// The spans to keep, such as `service = "api" AND kind = server`. Every span
     /// when missing.
     #[serde(rename = "q")]
     #[param(rename = "q")]
