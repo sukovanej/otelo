@@ -54,7 +54,7 @@ export function addTerm(query: string, term: string): string {
   const current = query.trim();
   if (current === "") return term;
   if (current === term || current.endsWith(` ${term}`)) return current;
-  return hasTopLevelOr(current) ? `(${current}) ${term}` : `${current} ${term}`;
+  return hasTopLevelOr(current) ? `(${current}) AND ${term}` : `${current} AND ${term}`;
 }
 
 // The words match with full-text search, so the term can also find lines of

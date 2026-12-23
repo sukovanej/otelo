@@ -18,3 +18,9 @@ and = 1
 = 1
 a = = 1
 body ~ "pay\"ment
+a = 1 b = 2
+a = 1 `b c` = 2
+a = 1 has(b)
+a = 1 not b = 2
+(a = 1) (b = 2)
+(a = 1 b = 2)

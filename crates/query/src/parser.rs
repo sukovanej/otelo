@@ -122,12 +122,8 @@ impl<'a> Parser<'a> {
 
     fn parse_and(&mut self) -> Result<Expression, ParseError> {
         let mut terms = vec![self.parse_not()?];
-        loop {
-            if self.next_is_keyword("and") {
-                self.take_token();
-            } else if !self.next_starts_term() {
-                break;
-            }
+        while self.next_is_keyword("and") {
+            self.take_token();
             terms.push(self.parse_not()?);
         }
         Ok(if terms.len() == 1 {
@@ -135,14 +131,6 @@ impl<'a> Parser<'a> {
         } else {
             Expression::And(terms)
         })
-    }
-
-    fn next_starts_term(&self) -> bool {
-        match self.peek_token().map(|token| &token.token_type) {
-            Some(TokenType::Word(word)) => !word.eq_ignore_ascii_case("or"),
-            Some(TokenType::Backticked { .. } | TokenType::OpenParen) => true,
-            _ => false,
-        }
     }
 
     fn parse_not(&mut self) -> Result<Expression, ParseError> {
@@ -167,7 +155,7 @@ impl<'a> Parser<'a> {
                 self.take_token();
                 return Ok(expression);
             }
-            return Err(self.error_at_next_token("expected )"));
+            return Err(self.error_at_next_token("expected AND, OR, or )"));
         }
         if self.next_is_keyword("has")
             && self

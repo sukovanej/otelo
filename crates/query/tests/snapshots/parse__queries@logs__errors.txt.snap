@@ -19,7 +19,7 @@ error: column 9: expected a field, found the end of the query
 error: column 10: expected a field, found the end of the query
 
 > (a = 1
-error: column 7: expected ), found the end of the query
+error: column 7: expected AND, OR, or ), found the end of the query
 
 > a = 1 )
 error: column 7: expected AND, OR, or the end of the query, found ")"
@@ -62,3 +62,21 @@ error: column 5: expected a value, found "="
 
 > body ~ "pay\"ment
 error: column 8: the string has no closing quote
+
+> a = 1 b = 2
+error: column 7: expected AND, OR, or the end of the query, found "b"
+
+> a = 1 `b c` = 2
+error: column 7: expected AND, OR, or the end of the query, found "`b c`"
+
+> a = 1 has(b)
+error: column 7: expected AND, OR, or the end of the query, found "has"
+
+> a = 1 not b = 2
+error: column 7: expected AND, OR, or the end of the query, found "not"
+
+> (a = 1) (b = 2)
+error: column 9: expected AND, OR, or the end of the query, found "("
+
+> (a = 1 b = 2)
+error: column 8: expected AND, OR, or ), found "b"

@@ -60,7 +60,7 @@ export default function MetricsPage() {
       <QueryBar
         list={list}
         signal="metrics"
-        placeholder='name ~ "memory" service = "api" system.memory.state = "used"'
+        placeholder='name ~ "memory" AND service = "api" AND system.memory.state = "used"'
         views={VIEWS}
         ref={(el) => (queryInput = el)}
       >

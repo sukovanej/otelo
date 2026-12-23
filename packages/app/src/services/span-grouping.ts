@@ -7,12 +7,12 @@ export const SPAN_GROUPINGS: Record<SpanGroupingKind, SpanGrouping> = {
     kind: "route",
     by: ["http.request.method", "http.route"],
     writeFilter: (service) =>
-      `service = ${quoteString(service)} kind = server has(http.request.method)`,
+      `service = ${quoteString(service)} AND kind = server AND has(http.request.method)`,
   },
   query: {
     kind: "query",
     by: ["db.system.name", "db.namespace", "db.query.text"],
-    writeFilter: (service) => `service = ${quoteString(service)} has(db.system.name)`,
+    writeFilter: (service) => `service = ${quoteString(service)} AND has(db.system.name)`,
   },
 };
 

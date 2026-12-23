@@ -13,7 +13,7 @@ use super::{RangeArgs, join_query_words};
 #[derive(clap::Args)]
 pub struct MetricsArgs {
     /// The series to keep, by name, service, kind, unit, attributes, and
-    /// resource, such as 'name ~ http service = api'. Quote it for the shell
+    /// resource, such as 'name ~ http AND service = api'. Quote it for the shell
     query: Vec<String>,
 
     #[command(flatten)]
