@@ -5,10 +5,13 @@ import { EmptyMessage } from "@otelo/ui";
 
 import { ApiContext } from "../api";
 import { formatCount } from "../count";
+import FilterSidebar, { createFilterSidebarState } from "../FilterSidebar";
 import { createListState, usePageKeys } from "../list";
 import ListContent from "../ListContent";
 import { createPanelState } from "../panel";
 import QueryBar from "../QueryBar";
+import ServiceFilter from "../ServiceFilter";
+import LevelFilter from "./LevelFilter";
 import LinePanel from "./LinePanel";
 import LogGroupList from "./LogGroupList";
 import LogLines, { toLineKey } from "./LogLines";
@@ -61,6 +64,8 @@ export default function LogsPage() {
     return line && toLineKey(line);
   };
 
+  const filterSidebar = createFilterSidebarState();
+
   let queryInput: HTMLInputElement | undefined;
   usePageKeys({ queryInput: () => queryInput, onEscape: linePanel.closePanel });
 
@@ -80,6 +85,7 @@ export default function LogsPage() {
         signal="logs"
         placeholder='level >= warn service = "api" body ~ "payment failed"'
         views={VIEWS}
+        filterSidebar={filterSidebar}
         ref={(el) => (queryInput = el)}
       >
         <Switch>
@@ -105,51 +111,63 @@ export default function LogsPage() {
         </Switch>
       </QueryBar>
 
-      <LogVolume query={list.query()} range={list} />
+      <div class="relative flex min-h-0 flex-1">
+        <FilterSidebar sidebar={filterSidebar}>
+          <LevelFilter list={list} />
+          <ServiceFilter signal="logs" list={list} />
+        </FilterSidebar>
+        <div class="flex min-w-0 flex-1 flex-col">
+          <LogVolume query={list.query()} range={list} />
 
-      <ListContent
-        list={list}
-        signal="logs"
-        singularNoun="line"
-        panel={
-          <Show when={list.view() === "lines" && linePanel.item()}>
-            {(line) => (
-              <LinePanel
-                line={line()}
-                linksToTrace
-                onFilter={list.addTerm}
-                onClose={linePanel.closePanel}
-              />
-            )}
-          </Show>
-        }
-      >
-        <Switch>
-          <Match when={lines()}>
-            {(body) => (
-              <Show
-                when={body().logs.length > 0}
-                fallback={<EmptyMessage>{NO_LINES_MESSAGE}</EmptyMessage>}
-              >
-                <LogLines lines={body().logs} selectedKey={selectedKey()} onSelect={selectLine} />
+          <ListContent
+            list={list}
+            signal="logs"
+            singularNoun="line"
+            panel={
+              <Show when={list.view() === "lines" && linePanel.item()}>
+                {(line) => (
+                  <LinePanel
+                    line={line()}
+                    linksToTrace
+                    onFilter={list.addTerm}
+                    onClose={linePanel.closePanel}
+                  />
+                )}
               </Show>
-            )}
-          </Match>
-          <Match when={groups()}>
-            {(body) => (
-              <Show
-                when={body().groups.length > 0}
-                fallback={<EmptyMessage>{NO_LINES_MESSAGE}</EmptyMessage>}
-              >
-                <LogGroupList
-                  groups={body().groups}
-                  onShowLines={(term) => list.addTerm(term, "lines")}
-                />
-              </Show>
-            )}
-          </Match>
-        </Switch>
-      </ListContent>
+            }
+          >
+            <Switch>
+              <Match when={lines()}>
+                {(body) => (
+                  <Show
+                    when={body().logs.length > 0}
+                    fallback={<EmptyMessage>{NO_LINES_MESSAGE}</EmptyMessage>}
+                  >
+                    <LogLines
+                      lines={body().logs}
+                      selectedKey={selectedKey()}
+                      onSelect={selectLine}
+                    />
+                  </Show>
+                )}
+              </Match>
+              <Match when={groups()}>
+                {(body) => (
+                  <Show
+                    when={body().groups.length > 0}
+                    fallback={<EmptyMessage>{NO_LINES_MESSAGE}</EmptyMessage>}
+                  >
+                    <LogGroupList
+                      groups={body().groups}
+                      onShowLines={(term) => list.addTerm(term, "lines")}
+                    />
+                  </Show>
+                )}
+              </Match>
+            </Switch>
+          </ListContent>
+        </div>
+      </div>
     </div>
   );
 }

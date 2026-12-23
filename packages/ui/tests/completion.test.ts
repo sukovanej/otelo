@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 
-import { applySuggestion, toChars, toUtf16 } from "../src/completion";
+import {
+  applySuggestion,
+  findPreferredSuggestionIndex,
+  type Suggestion,
+  toChars,
+  toUtf16,
+} from "../src/completion";
 
 test("toChars and toUtf16 count a character outside the BMP once", () => {
   const text = "a😀b";
@@ -47,3 +53,20 @@ describe("applySuggestion", () => {
     expect(next).toEqual({ text: '😀 = "x"', cursor: 8 });
   });
 });
+
+test("findPreferredSuggestionIndex prefers the word as typed, then the first suggestion", () => {
+  expect(findPreferredSuggestionIndex("service = ap", listServicesUpTo(12))).toBe(0);
+  expect(findPreferredSuggestionIndex("service = api", listServicesUpTo(13))).toBe(1);
+  expect(findPreferredSuggestionIndex('service = "api', listServicesUpTo(14))).toBe(1);
+  expect(findPreferredSuggestionIndex("service = ", listServicesUpTo(10))).toBe(0);
+});
+
+function listServicesUpTo(end: number): Suggestion[] {
+  return ['"api-gateway"', '"api"'].map((text) => ({
+    text,
+    start: 10,
+    end,
+    kind: "value",
+    detail: null,
+  }));
+}

@@ -9,6 +9,7 @@ export { default as CloseIcon } from "./CloseIcon";
 export { default as CopyIcon } from "./CopyIcon";
 export { default as DashboardsIcon } from "./DashboardsIcon";
 export { default as DatabaseSystemIcon, toDatabaseName } from "./DatabaseSystemIcon";
+export { default as FilterIcon } from "./FilterIcon";
 export { default as GlobeIcon } from "./GlobeIcon";
 export { default as GripIcon } from "./GripIcon";
 export { default as LanguageIcon, toLanguageName } from "./LanguageIcon";

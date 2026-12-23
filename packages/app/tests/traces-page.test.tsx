@@ -13,7 +13,7 @@ import {
 } from "@otelo/testing";
 
 import { createFakeApi } from "./fake-api";
-import { toSpanVolume, toTraces, toTraceSummary } from "./fixtures";
+import { toServices, toSpanVolume, toTraces, toTraceSummary } from "./fixtures";
 import { mountApp } from "./mount";
 import { readBox, switchToPhoneScreen } from "./screen";
 
@@ -177,6 +177,36 @@ test.fails("Now after a step back shows the traces that end now again", async ()
     await expect.poll(() => traces.held.length).toBe(2);
     traces.releaseAll(FIRST_TRACES);
     await expect.element(page.getByText("Loading…")).not.toBeInTheDocument();
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
+test("the errors and the service filters follow each click while the traces load", async () => {
+  const sentQueries: Array<string | undefined> = [];
+  const traces = createHeldAnswers(FIRST_TRACES);
+  const api = createFakeApi({
+    getTraces: (query, signal) => {
+      sentQueries.push(query.q);
+      return traces.answer(signal);
+    },
+    getServices: () => Promise.resolve(toServices(["api", "worker"])),
+  });
+  const errorFilter = page.getByRole("checkbox", { name: "Errors only" });
+  const workerFilter = page.getByRole("checkbox", { name: "worker" });
+
+  const { artifact } = await captureArtifact(async () => {
+    mountApp(api, "/traces");
+    await expect.element(page.getByText("2 traces")).toBeInTheDocument();
+
+    await userEvent.click(errorFilter);
+    await expect.element(errorFilter).toBeChecked();
+    await userEvent.click(workerFilter);
+    await expect.element(workerFilter).toBeChecked();
+    await expect.poll(() => sentQueries.at(-1)).toBe('error = true service = "worker"');
+
+    traces.releaseAll(SORTED_TRACES);
+    await expect.element(page.getByText("1 trace")).toBeInTheDocument();
   });
 
   expectNoReactivityMistakes(artifact);

@@ -2,7 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import {
   addTerm,
+  findFieldTerm,
   quoteString,
+  replaceFieldTerm,
+  writeFieldTerm,
+  unquoteString,
   writeAttributeField,
   writeLiteral,
   writeResourceField,
@@ -70,3 +74,75 @@ test("writeTemplateTerm keeps the words without placeholders", () => {
   );
   expect(writeTemplateTerm("<num> <uuid>")).toBeUndefined();
 });
+
+test("unquoteString reads back what quoteString writes", () => {
+  const text = 'say "hi"\\\n\t';
+  expect(unquoteString(quoteString(text))).toBe(text);
+  expect(unquoteString("api")).toBe("api");
+});
+
+describe("findFieldTerm", () => {
+  test("reads the operator and the value", () => {
+    expect(findFieldTerm('level>=warn service = "a b"', "service", ["="])).toMatchObject({
+      operator: "=",
+      values: ["a b"],
+    });
+    expect(findFieldTerm("level>=warn", "level", ["=", ">="])).toMatchObject({
+      operator: ">=",
+      values: ["warn"],
+    });
+  });
+
+  test("reads each value of a list", () => {
+    const query = 'a = 1 service in ("api", worker) b = 2';
+    const term = findFieldTerm(query, "service", ["in", "="]);
+    expect(term?.values).toEqual(["api", "worker"]);
+    expect(replaceFieldTerm(query, term, 'service = "api"')).toBe('a = 1 service = "api" b = 2');
+    expect(findFieldTerm('service in ("api"', "service", ["in"])).toBeUndefined();
+    expect(findFieldTerm("service in ()", "service", ["in"])).toBeUndefined();
+  });
+
+  test("skips a term that some matches do not meet", () => {
+    expect(findFieldTerm("error = true or level = info", "error", ["="])).toBeUndefined();
+    expect(findFieldTerm("(error = true or a = 1) b = 2", "error", ["="])).toBeUndefined();
+    expect(findFieldTerm("not error = true", "error", ["="])).toBeUndefined();
+    expect(findFieldTerm('service != "api"', "service", ["="])).toBeUndefined();
+    expect(findFieldTerm('body ~ "error = true"', "error", ["="])).toBeUndefined();
+  });
+});
+
+test("writeFieldTerm lists several values, compares one, and writes none for none", () => {
+  expect(writeFieldTerm("level", ["warn", "error"])).toBe("level in (warn, error)");
+  expect(writeFieldTerm("level", ["warn"])).toBe("level = warn");
+  expect(writeFieldTerm("level", [])).toBeUndefined();
+});
+
+describe("replaceFieldTerm", () => {
+  test("adds a term the query lacks", () => {
+    expect(replaceError("", "error = true")).toBe("error = true");
+    expect(replaceError("a = 1", "error = true")).toBe("a = 1 error = true");
+    expect(replaceError("a = 1 or error = true", "error = true")).toBe(
+      "(a = 1 or error = true) error = true",
+    );
+  });
+
+  test("replaces the term in its place", () => {
+    expect(replaceError("a = 1 error = false b = 2", "error = true")).toBe(
+      "a = 1 error = true b = 2",
+    );
+  });
+
+  test("removes the term with the AND that joins it", () => {
+    expect(replaceError("error = true", undefined)).toBe("");
+    expect(replaceError("a = 1 error = true b = 2", undefined)).toBe("a = 1 b = 2");
+    expect(replaceError("a = 1 and error = true", undefined)).toBe("a = 1");
+    expect(replaceError("error = true AND a = 1", undefined)).toBe("a = 1");
+    expect(replaceError("a = 1 and error = true and b = 2", undefined)).toBe("a = 1 and b = 2");
+    expect(replaceError("(a = 1 or b = 2) error = true", undefined)).toBe("(a = 1 or b = 2)");
+    expect(replaceError("a = 1", undefined)).toBe("a = 1");
+  });
+});
+
+function replaceError(query: string, newTerm: string | undefined): string {
+  return replaceFieldTerm(query, findFieldTerm(query, "error", ["="]), newTerm);
+}

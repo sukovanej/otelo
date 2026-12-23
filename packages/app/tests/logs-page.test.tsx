@@ -11,7 +11,7 @@ import {
 } from "@otelo/testing";
 
 import { createFakeApi } from "./fake-api";
-import { toDashboardList, toLogCounts, toLogLine, toLogs } from "./fixtures";
+import { toDashboardList, toLogCounts, toLogLine, toLogs, toServices } from "./fixtures";
 import { mountApp } from "./mount";
 import { expectNavigationToReach } from "./navigation";
 import { expectToFillScreen, readBox, switchToPhoneScreen } from "./screen";
@@ -195,6 +195,85 @@ test("Back closes an open line, and Close takes back the entry the line added", 
 
     history.back();
     await expect.poll(() => history.get()).toBe("/dashboards");
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
+test("ticking levels and services builds the query, and a typed query ticks them", async () => {
+  const sentQueries: Array<string | undefined> = [];
+  const sentLevelCountQueries: Array<string | undefined> = [];
+  const api = createFakeApi({
+    getLogs: (query) => {
+      sentQueries.push(query.q);
+      return Promise.resolve(SHOWN_LOGS);
+    },
+    getServices: () => Promise.resolve(toServices(["worker", "api"])),
+    getLogCounts: (query) => {
+      if (query.by === "level") sentLevelCountQueries.push(query.q);
+      return Promise.resolve(toLogCounts({ error: [4], warn: [1200, 300] }));
+    },
+  });
+  const filters = page.getByRole("complementary", { name: "Filters" });
+  const findCheckbox = (name: string) => filters.getByRole("checkbox", { name, exact: true });
+
+  const { artifact } = await captureArtifact(async () => {
+    mountApp(api, "/logs?q=level%20%3E%3D%20error");
+    await expect.element(findCheckbox("Error")).toBeChecked();
+    await expect.element(findCheckbox("Fatal")).toBeChecked();
+    await expect.element(findCheckbox("Warn")).not.toBeChecked();
+
+    const levels = filters.getByRole("group", { name: "Level" });
+    await expect.element(levels.getByTitle("1,500 lines")).toHaveTextContent("1.5K");
+    await expect.element(levels.getByTitle("0 lines").first()).toBeInTheDocument();
+    expect(sentLevelCountQueries).toContain("");
+
+    await userEvent.click(findCheckbox("Fatal"));
+    await expect.poll(() => sentQueries.at(-1)).toBe("level = error");
+    await userEvent.click(findCheckbox("Warn"));
+    await expect.poll(() => sentQueries.at(-1)).toBe("level in (error, warn)");
+
+    await userEvent.click(findCheckbox("api"));
+    await userEvent.click(findCheckbox("worker"));
+    await expect
+      .poll(() => sentQueries.at(-1))
+      .toBe('level in (error, warn) service in ("api", "worker")');
+
+    await userEvent.click(filters.getByRole("button", { name: "Clear Level" }));
+    await expect.poll(() => sentQueries.at(-1)).toBe('service in ("api", "worker")');
+    await expect.element(findCheckbox("Warn")).not.toBeChecked();
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
+test("on a phone the filters open over the lines, and a press beside them closes them", async () => {
+  await switchToPhoneScreen();
+  const api = createFakeApi({
+    getLogs: () => Promise.resolve(SHOWN_LOGS),
+    getServices: () => Promise.resolve(toServices(["api"])),
+  });
+  const filters = page.getByRole("complementary", { name: "Filters" });
+
+  const { artifact } = await captureArtifact(async () => {
+    mountApp(api, "/logs");
+    await expect.element(page.getByText("payment declined")).toBeVisible();
+    await expect.element(filters).not.toBeInTheDocument();
+
+    await userEvent.click(page.getByRole("button", { name: "Filters" }));
+    await expect.element(filters.getByRole("checkbox", { name: "api" })).toBeVisible();
+
+    await expect.poll(() => readBox(filters).left).toBe(0);
+    const filtersBox = readBox(filters);
+    const tableHeadBox = readBox(page.getByRole("columnheader", { name: "Time" }));
+    const elementOverTableHead = document.elementFromPoint(
+      tableHeadBox.left + 5,
+      tableHeadBox.top + 5,
+    );
+    expect(filters.element().contains(elementOverTableHead)).toBe(true);
+    await pressPointerAt({ x: filtersBox.right + 40, y: filtersBox.top + 200 });
+    await releasePointer();
+    await expect.element(filters).not.toBeInTheDocument();
   });
 
   expectNoReactivityMistakes(artifact);

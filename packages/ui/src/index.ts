@@ -2,6 +2,7 @@ export { default as ActionMenu, type ActionMenuItem } from "./ActionMenu";
 export { default as Badge, type BadgeTone } from "./Badge";
 export { default as Button } from "./Button";
 export { default as Callout } from "./Callout";
+export { default as CheckboxGroup } from "./CheckboxGroup";
 export { isPlainLeftClick } from "./click";
 export { default as CloseButton } from "./CloseButton";
 export { default as ConfirmDialog } from "./ConfirmDialog";

@@ -3,9 +3,15 @@ import { createEffect, createMemo, createSignal, flush, onCleanup, Show } from "
 
 import { measureCaretX } from "../caret";
 import { control, cx, plain, type Size, sizes, textInput } from "../classes";
-import { applySuggestion, type Suggestion, toChars, toUtf16 } from "../completion";
+import {
+  applySuggestion,
+  findPreferredSuggestionIndex,
+  type Suggestion,
+  toChars,
+  toUtf16,
+} from "../completion";
 import { type QueryToken, splitIntoPieces } from "../highlight";
-import { moveListIndex, NO_ITEM, toListStep } from "../keys";
+import { moveListIndex, toListStep } from "../keys";
 import QueryInputColors from "./query-input-colors";
 import QueryInputHelp from "./query-input-help";
 import QueryInputSuggestions, {
@@ -14,8 +20,6 @@ import QueryInputSuggestions, {
 } from "./query-input-suggestions";
 
 const COMPLETE_DELAY_MS = 60;
-
-const NO_SUGGESTION_PICKED = NO_ITEM;
 
 type HighlightQuery = (query: string) => QueryToken[];
 
@@ -63,13 +67,14 @@ export default function QueryInput(props: QueryInputProps) {
   let listbox: HTMLUListElement | undefined;
   const [suggestions, setSuggestions] = createSignal<Suggestion[]>([]);
   const [listOpen, setListOpen] = createSignal(false);
-  const [activeIndex, setActiveIndex] = createSignal(NO_SUGGESTION_PICKED);
+  const [activeIndex, setActiveIndex] = createSignal(0);
   const [listLeft, setListLeft] = createSignal(0);
   const [scrollLeft, setScrollLeft] = createSignal(0);
   const [openHelp, setOpenHelp] = createSignal<OpenHelp>();
   let completeTimer: ReturnType<typeof setTimeout> | undefined;
   let completeController: AbortController | undefined;
   let completedWordStart: number | undefined;
+  let suggestedQuery: string | undefined;
   let helpController: AbortController | undefined;
   let pointedToken: QueryToken | undefined;
 
@@ -96,7 +101,11 @@ export default function QueryInput(props: QueryInputProps) {
     completeController?.abort();
     completedWordStart = undefined;
     setListOpen(false);
-    setActiveIndex(NO_SUGGESTION_PICKED);
+  };
+
+  const scrollToActiveSuggestion = () => {
+    flush();
+    listbox?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
   };
 
   const completeWordAtCursor = () => {
@@ -113,9 +122,11 @@ export default function QueryInput(props: QueryInputProps) {
           if (completeController !== controller || document.activeElement !== input) return;
           const first = list[0];
           if (first) setListLeft(measureCaretX(input, toUtf16(query, first.start)));
+          suggestedQuery = query;
           setSuggestions(list);
-          setActiveIndex(NO_SUGGESTION_PICKED);
+          setActiveIndex(findPreferredSuggestionIndex(query, list));
           setListOpen(list.length > 0);
+          scrollToActiveSuggestion();
           if (list.length === 0) completedWordStart = undefined;
         },
         (error: unknown) => {
@@ -200,24 +211,23 @@ export default function QueryInput(props: QueryInputProps) {
         if (step > 0) completeWordAtCursor();
         return;
       }
-      setActiveIndex((index) => moveListIndex(index, step, list.length, true));
-      flush();
-      listbox?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
+      setActiveIndex((index) => moveListIndex(index, step, list.length));
+      scrollToActiveSuggestion();
       return;
     }
+    // Until the suggestions for the last keystroke land, the list holds those of an older query.
+    const pick = shown && input.value === suggestedQuery ? list[activeIndex()] : undefined;
     switch (e.key) {
-      case "Tab": {
-        const pick = list[Math.max(activeIndex(), 0)];
-        if (shown && pick && !e.shiftKey) {
+      case "Tab":
+        if (shown && !e.shiftKey) {
           e.preventDefault();
-          takeSuggestion(pick);
+          if (pick) takeSuggestion(pick);
         }
         return;
-      }
       case "Enter": {
-        const pick = list[activeIndex()];
         e.preventDefault();
-        if (shown && pick) {
+        const changesQuery = pick && applySuggestion(input.value, pick).text !== input.value;
+        if (changesQuery && !e.shiftKey) {
           takeSuggestion(pick);
         } else {
           closeSuggestions();
@@ -295,11 +305,7 @@ export default function QueryInput(props: QueryInputProps) {
         role="combobox"
         aria-expanded={listShown() ? "true" : "false"}
         aria-controls={SUGGESTION_LIST_ID}
-        aria-activedescendant={
-          listShown() && activeIndex() !== NO_SUGGESTION_PICKED
-            ? toSuggestionId(activeIndex())
-            : undefined
-        }
+        aria-activedescendant={listShown() ? toSuggestionId(activeIndex()) : undefined}
         aria-autocomplete="list"
       />
       <QueryInputColors
