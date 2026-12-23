@@ -35,14 +35,9 @@ jobs:
       - run: mise run check:web:test
         if: ${{ !cancelled() }}
 
-  # The readers of the host collector differ between Linux and macOS, so the tests run on both.
+  # Servers run Linux. The canary build compiles the macOS client, and `mise check` on a Mac tests it.
   rust:
-    name: rust (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, macos-15]
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
