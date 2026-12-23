@@ -47,6 +47,13 @@ export function findPreferredSuggestionIndex(
   return Math.max(0, index);
 }
 
+export function findSuggestionIndexOfWord(
+  word: string,
+  suggestions: ReadonlyArray<Suggestion>,
+): number {
+  return suggestions.findIndex((suggestion) => stripQuotes(suggestion.text) === stripQuotes(word));
+}
+
 function stripQuotes(word: string): string {
   return word.replace(/^["']|["']$/g, "");
 }

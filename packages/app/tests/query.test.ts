@@ -2,8 +2,10 @@ import { describe, expect, test } from "vitest";
 
 import {
   addTerm,
+  findExpressions,
   findFieldTerm,
   quoteString,
+  removeExpression,
   replaceFieldTerm,
   writeFieldTerm,
   unquoteString,
@@ -144,6 +146,51 @@ describe("replaceFieldTerm", () => {
     expect(replaceError("a = 1", undefined)).toBe("a = 1");
   });
 });
+
+describe("findExpressions", () => {
+  test("finds each expression, without the words between them", () => {
+    expect(
+      listExpressions('level >= warn AND (service in ("a", b) or not has(k)) and `x y` ~ "z"'),
+    ).toEqual(["level >= warn", 'service in ("a", b)', "has(k)", '`x y` ~ "z"']);
+  });
+
+  test("leaves out what is not finished", () => {
+    expect(listExpressions("level")).toEqual([]);
+    expect(listExpressions("level =")).toEqual([]);
+    expect(listExpressions('body ~ "pay')).toEqual([]);
+    expect(listExpressions("level = and a = 1")).toEqual(["a = 1"]);
+    expect(listExpressions("service in (a, b")).toEqual([]);
+    expect(listExpressions("service in (a,)")).toEqual([]);
+    expect(listExpressions("service in ()")).toEqual([]);
+    expect(listExpressions("has(k")).toEqual([]);
+  });
+});
+
+describe("removeExpression", () => {
+  test("takes the AND before the OR", () => {
+    expect(removeWritten("a = 1 or b = 2 and c = 3", "b = 2")).toBe("a = 1 or c = 3");
+    expect(removeWritten("a = 1 and b = 2 or c = 3", "b = 2")).toBe("a = 1 or c = 3");
+    expect(removeWritten("a = 1 or b = 2", "b = 2")).toBe("a = 1");
+    expect(removeWritten("a = 1 or b = 2", "a = 1")).toBe("b = 2");
+  });
+
+  test("takes the NOT and the parentheses that would stay empty", () => {
+    expect(removeWritten("a = 1 and not (b = 2)", "b = 2")).toBe("a = 1");
+    expect(removeWritten("not a = 1 and b = 2", "a = 1")).toBe("b = 2");
+    expect(removeWritten("a = 1 and (b = 2 or c = 3)", "b = 2")).toBe("a = 1 and (c = 3)");
+    expect(removeWritten("(b = 2 or c = 3) and a = 1", "c = 3")).toBe("(b = 2) and a = 1");
+    expect(removeWritten("a = 1", "a = 1")).toBe("");
+  });
+});
+
+function listExpressions(query: string): string[] {
+  return findExpressions(query).map(({ start, end }) => query.slice(start, end));
+}
+
+function removeWritten(query: string, expression: string): string {
+  const start = query.indexOf(expression);
+  return removeExpression(query, { start, end: start + expression.length });
+}
 
 function replaceError(query: string, newTerm: string | undefined): string {
   return replaceFieldTerm(query, findFieldTerm(query, "error", ["="]), newTerm);

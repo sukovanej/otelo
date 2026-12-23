@@ -22,6 +22,8 @@ test("moving through the suggestions redraws only the two that change, and the f
       label="Query"
       value=""
       highlight={(query) => [{ kind: "undecided", start: 0, end: Array.from(query).length }]}
+      findExpressions={() => []}
+      removeExpression={(text) => text}
       complete={() => Promise.resolve([...FIELD_SUGGESTIONS])}
       help={() => Promise.resolve(undefined)}
       onInput={() => {}}
@@ -94,6 +96,8 @@ function mountServiceQuery(): ReadonlyArray<string> {
         label="Query"
         value={query()}
         highlight={(text) => [{ kind: "undecided", start: 0, end: Array.from(text).length }]}
+        findExpressions={() => []}
+        removeExpression={(text) => text}
         complete={(text) =>
           Promise.resolve(
             ["service", "service.version"].map((name) => ({

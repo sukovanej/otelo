@@ -116,7 +116,10 @@ test("on a phone a range of another day fills its row with the range picker and 
 
   await expect.element(page.getByRole("button", { name: /^Range: Yesterday/ })).toBeVisible();
   expectOnOneRow(earlier, now);
-  expect(readBox(earlier).left).toBeCloseTo(readBox(page.getByRole("combobox")).left, 0);
+  expect(readBox(earlier).left).toBeCloseTo(
+    readBox(page.getByRole("button", { name: "Filters" })).left,
+    0,
+  );
   expect(readBox(now).right).toBeCloseTo(
     readBox(page.getByRole("button", { name: "Run" })).right,
     0,

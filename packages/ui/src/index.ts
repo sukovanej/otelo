@@ -11,6 +11,7 @@ export { type QueryToken, type TokenKind } from "./highlight";
 export { default as LevelBadge, type LevelName } from "./LevelBadge";
 export { default as Modal } from "./Modal";
 export { default as QueryInput } from "./QueryInput";
+export type { QueryRange } from "./query-split";
 export { default as RangePicker } from "./RangePicker";
 export { createNarrowScreenSignal } from "./screen";
 export { default as Select, type SelectOption } from "./Select";
