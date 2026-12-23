@@ -4,7 +4,7 @@ parent: ./design.md
 ---
 # Platforms
 
-The daemon runs on Linux and on macOS. The CLI runs anywhere, Windows included. [[./design.md]] has the rest of the product.
+A server runs Linux. The daemon also runs on macOS, but only for development on a Mac. The CLI runs on both. Releases cover Linux on aarch64 and x86_64, and macOS on Apple silicon. [[./design.md]] has the rest of the product.
 
 ## What differs
 
@@ -42,4 +42,4 @@ Service metrics on Linux need cgroup v2, which Ubuntu 24.04 mounts by default. O
 
 - macOS: `mise check` runs every test natively.
 - Linux: a Lima VM with Ubuntu 24.04, the same system as the droplet. Lima forwards the VM's ports to the Mac's `localhost`, so an otelo in the VM receives OTLP from apps on the Mac.
-- CI: `.github/workflows/ci.yml` runs the Rust checks and tests on an `ubuntu-24.04` and a `macos-15` runner, and the web checks once, on Linux.
+- CI: `.github/workflows/ci.yml` runs the Rust and the web checks on Linux only. Nothing in CI runs the tests on macOS. The canary build compiles the macOS client after each push to `main`, so a compile error there stops the canary.
