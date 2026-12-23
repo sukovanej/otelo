@@ -4,7 +4,9 @@ All notable changes to otelo are in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/sukovanej/otelo/compare/v0.0.9...main)
+## [Unreleased](https://github.com/sukovanej/otelo/compare/v0.0.10...main)
+
+## [0.0.10](https://github.com/sukovanej/otelo/compare/v0.0.9...v0.0.10) - 2026-12-23
 
 ### Added
 
@@ -25,9 +27,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Removed
 
 - `otelo init`. `openssl rand -hex 32` generates a secret, and `otelo serve` makes the data directory.
-
-### Removed
-
 - Releases and canary builds no longer cover macOS on Intel. The installer and `otelo update` find no build there. macOS on Apple silicon keeps its build.
 
 ### Fixed
