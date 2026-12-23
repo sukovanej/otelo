@@ -17,6 +17,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Completion suggests `and` and `or` only after a space, not right after a closing quote or parenthesis.
 - A query needs an `AND` or an `OR` between two terms. `level = fatal service = api` used to mean `level = fatal AND service = api`, and is now an error that names the column of the second term. A saved dashboard, a script, or a link with such a query needs the `AND` added.
 
+### Removed
+
+- Releases and canary builds no longer cover macOS on Intel. The installer and `otelo update` find no build there. macOS on Apple silicon keeps its build.
+
 ## [0.0.9](https://github.com/sukovanej/otelo/compare/v0.0.8...v0.0.9) - 2026-12-21
 
 ### Added

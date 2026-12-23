@@ -72,7 +72,7 @@ ci = "github"
 # The release only makes sense for a tag, so a pull request runs no dist job.
 pr-run-mode = "skip"
 installers = ["shell"]
-targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu"]
+targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
 # `otelo` embeds `packages/app/dist` at compile time, so each build job builds the UI first.
 github-build-setup = "../build-setup.yml"
 install-path = "~/.local/bin"

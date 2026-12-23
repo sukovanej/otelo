@@ -8,7 +8,7 @@ otelo receives the OpenTelemetry logs, traces, and metrics of the apps on one se
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sukovanej/otelo/releases/latest/download/otelo-installer.sh | sh
 ```
 
-The installer puts `otelo` in `~/.local/bin`. Releases cover macOS and Linux on aarch64 and x86_64.
+The installer puts `otelo` in `~/.local/bin`. Releases cover Linux on aarch64 and x86_64, and macOS on Apple silicon. The server runs on Linux. The macOS build is for the CLI on your own machine.
 
 ## Update
 
