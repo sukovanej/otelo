@@ -3,7 +3,7 @@ created: 2026-09-27T18:10:53Z
 ---
 # Design
 
-Otelo receives, keeps, and shows the OpenTelemetry logs, traces, and metrics of the apps on one Linux or macOS server. It is one binary. The same binary is the daemon on the server and the CLI on a laptop or in CI.
+Otelo receives, keeps, and shows the OpenTelemetry logs, traces, and metrics of the apps on one Linux server. It is one binary. The same binary is the daemon on the server and the CLI on a laptop or in CI.
 
 The first user is mudro (conquer) on a DigitalOcean droplet: Ubuntu 24.04, 1 vCPU, 1 GB of memory. mudro, Caddy, and otelo share that memory, so otelo targets about 50 MB RSS.
 
