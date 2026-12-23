@@ -1,22 +1,22 @@
 {
-  "version": 1,
   "skills": {
     "openplan": {
-      "source": "sukovanej/openplan",
-      "sourceType": "github",
+      "computedHash": "e9b79b6b8db6dfde51d505db464c8160b1cd1939904a7531c7f30bb423739ee1",
       "skillPath": "skills/openplan/SKILL.md",
-      "computedHash": "f1d2248da43391bfdb72d551f6fbd10cda2ac9852b3595dd6c80dd86e31e6a81"
+      "source": "sukovanej/openplan",
+      "sourceType": "github"
     },
     "openplan-docs": {
-      "source": "sukovanej/openplan",
-      "sourceType": "github",
+      "computedHash": "89385987c703f643cbe0dd3aa8f8cfd833aeb95d11405a238173ad2949586d4e",
       "skillPath": "skills/openplan-docs/SKILL.md",
-      "computedHash": "f9215ae053b7f4ae6ddae82ef470d976f5d2dcedc411314c0d62aa126d9acc36"
+      "source": "sukovanej/openplan",
+      "sourceType": "github"
     },
     "otelo": {
+      "computedHash": "c8021c5d8a2ee0bff8a4b9a69172bfcd6d86e38d57586a6148411398c19d6a5a",
       "source": ".",
-      "sourceType": "local",
-      "computedHash": "9edff5bf466b1064518df4f73011edb9529cd56cd799e785ff07b284f4f64664"
+      "sourceType": "local"
     }
-  }
+  },
+  "version": 2
 }

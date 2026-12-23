@@ -12,7 +12,7 @@ test("a group adds a term for each of its values and rules out the ones it lacks
     buckets: null,
   };
   expect(writeGroupFilter(writeFilter("api"), by, group)).toBe(
-    'service = "api" has(db.system.name) db.system.name = "sqlite" NOT has(db.namespace) ' +
+    'service = "api" AND has(db.system.name) AND db.system.name = "sqlite" AND NOT has(db.namespace) AND ' +
       'db.query.text = "SELECT *\\nFROM users"',
   );
 });

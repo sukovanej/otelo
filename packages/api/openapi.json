@@ -546,7 +546,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "The lines to keep, such as `level >= warn service = \"api\"`. Every line\nwhen missing.",
+            "description": "The lines to keep, such as `level >= warn AND service = \"api\"`. Every line\nwhen missing.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1091,7 +1091,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "The spans to keep, such as `service = \"api\" duration > 500ms`. Every\nspan when missing.",
+            "description": "The spans to keep, such as `service = \"api\" AND duration > 500ms`. Every\nspan when missing.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1165,7 +1165,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "The spans to keep, such as `service = \"api\" kind = server`. Every span\nwhen missing.",
+            "description": "The spans to keep, such as `service = \"api\" AND kind = server`. Every span\nwhen missing.",
             "required": false,
             "schema": {
               "type": "string"
@@ -1284,7 +1284,7 @@
           {
             "name": "q",
             "in": "query",
-            "description": "The spans to keep, such as `service = \"api\" duration > 500ms`. Every\nspan when missing.",
+            "description": "The spans to keep, such as `service = \"api\" AND duration > 500ms`. Every\nspan when missing.",
             "required": false,
             "schema": {
               "type": "string"

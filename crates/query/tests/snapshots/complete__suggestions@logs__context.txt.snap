@@ -1,6 +1,5 @@
 ---
 source: crates/query/tests/complete.rs
-assertion_line: 214
 expression: out
 input_file: crates/query/tests/complete/logs/context.txt
 ---
@@ -19,9 +18,9 @@ has(                           keyword                     replaces "" at 22..22
 context: service = "caddy"
 http.route                     field    string, 2          replaces "http." at 22..27
 
-> service = "caddy" http.route = |
+> service = "caddy" and http.route = |
 context: service = "caddy"
-"/login"                       value    2                  replaces "" at 31..31
+"/login"                       value    2                  replaces "" at 35..35
 field http.route: string, attribute of 2 records
   1 values: "/login" in 2
 

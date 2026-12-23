@@ -87,6 +87,6 @@ fields: "host.name" (resource)
 http.route = "/matches" OR user.id >= 7
 fields: "http.route" (attribute), "user.id" (attribute)
 
-> a = -3 b = 3f2b-9d4a
+> a = -3 and b = 3f2b-9d4a
 a = -3 AND b = "3f2b-9d4a"
 fields: "a" (attribute), "b" (attribute)

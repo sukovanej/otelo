@@ -20,7 +20,7 @@ import {
 } from "../widget";
 
 const FILTER_PLACEHOLDERS: Record<QuerySignal, string> = {
-  spans: "kind = server service = api",
+  spans: "kind = server AND service = api",
   logs: "level >= warn",
   metrics: "state = used",
 };

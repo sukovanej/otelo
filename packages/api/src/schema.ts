@@ -1779,7 +1779,7 @@ export interface operations {
                  */
                 after?: string;
                 /**
-                 * @description The lines to keep, such as `level >= warn service = "api"`. Every line
+                 * @description The lines to keep, such as `level >= warn AND service = "api"`. Every line
                  *     when missing.
                  */
                 q?: string;
@@ -2124,7 +2124,7 @@ export interface operations {
                  */
                 after?: string;
                 /**
-                 * @description The spans to keep, such as `service = "api" duration > 500ms`. Every
+                 * @description The spans to keep, such as `service = "api" AND duration > 500ms`. Every
                  *     span when missing.
                  */
                 q?: string;
@@ -2171,7 +2171,7 @@ export interface operations {
                 /** @description The most groups to return. */
                 limit?: number;
                 /**
-                 * @description The spans to keep, such as `service = "api" kind = server`. Every span
+                 * @description The spans to keep, such as `service = "api" AND kind = server`. Every span
                  *     when missing.
                  */
                 q?: string;
@@ -2242,7 +2242,7 @@ export interface operations {
                  */
                 after?: string;
                 /**
-                 * @description The spans to keep, such as `service = "api" duration > 500ms`. Every
+                 * @description The spans to keep, such as `service = "api" AND duration > 500ms`. Every
                  *     span when missing.
                  */
                 q?: string;

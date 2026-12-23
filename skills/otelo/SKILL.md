@@ -75,13 +75,13 @@ Start where the user's clue is. A trace ID starts at step 4, and a log line at s
    numbers per step, then the HTTP routes and the database queries of the service. `--step 1m`
    sets the step. Done when you have the window where errors, latency, or log volume changed,
    and the routes or queries that carry the change. Use that window as the range from here on.
-3. **Read the logs.** `otelo logs 'service = <name> level >= warn' --table` groups the lines by
+3. **Read the logs.** `otelo logs 'service = <name> AND level >= warn' --table` groups the lines by
    message template, with a count and the last time of each. For each template that fits the
    symptom, print its lines with
-   `otelo logs 'service = <name> body ~ "<fixed words of the template>"' --raw --table`. The
+   `otelo logs 'service = <name> AND body ~ "<fixed words of the template>"' --raw --table`. The
    TRACE column links a line to its trace. Done when every template of the window that fits is
    read, and the trace IDs of its lines are noted.
-4. **Read the traces.** `otelo traces 'service = <name> error = true' --table` lists the failed
+4. **Read the traces.** `otelo traces 'service = <name> AND error = true' --table` lists the failed
    ones, and `otelo traces 'service = <name>' --sort longest --table` the slow ones.
    `otelo trace <id> --table` prints the span tree with the offset and duration of each span.
    `otelo trace <id> --json` adds the attributes, the events with their exception messages,
@@ -96,15 +96,15 @@ Start where the user's clue is. A trace ID starts at step 4, and a log line at s
 Every list takes one query after its flags. Quote it in single quotes for the shell.
 
 ```text
-service = mudro level >= warn
+service = mudro AND level >= warn
 http.route = "/matches" AND http.response.status_code >= 500
 root = true AND duration > 500ms AND NOT resource.host.name = "droplet"
 body ~ "payment failed" OR body ~ timeout
-service in (mudro, caddy) kind = server
+service in (mudro, caddy) AND kind = server
 ```
 
-- Terms side by side join with `AND`. The operators are `= != < <= > >=`, `in (a, b)`, `~`,
-  `has(key)`, `AND`, `OR`, `NOT`, and parentheses.
+- The operators are `= != < <= > >=`, `in (a, b)`, `~`, `has(key)`, `AND`, `OR`, `NOT`, and
+  parentheses. Two terms need an `AND` or an `OR` between them.
 - `~` matches words of a log body through full-text search, and a substring in every other
   field.
 - `!=` and `NOT` also keep the records that lack the attribute. Add `has(key)` to keep only
@@ -130,15 +130,15 @@ service in (mudro, caddy) kind = server
 - **Trace to logs.** `otelo trace <id> --json` has the logs of the trace, and
   `otelo logs 'trace_id = <id>' --raw --table` lists them alone.
 - **Slowest routes.**
-  `otelo spans 'service = <name> kind = server' --by http.request.method,http.route --rank p95 --table`.
+  `otelo spans 'service = <name> AND kind = server' --by http.request.method,http.route --rank p95 --table`.
   `--rank` takes `time`, the default, `count`, `errors`, `error_rate`, `p50`, `p95`, or `p99`,
   and `--order lowest` puts the lowest first. Spans that lack a `--by` key land in one group
   shown as `-`, so filter to the spans that have it.
 - **Failing routes.** Group by `http.route,http.response.status_code` with
   `--rank error_rate`.
-- **Slowest requests.** `otelo spans 'service = <name> kind = server' --sort longest --limit 10 --table`.
+- **Slowest requests.** `otelo spans 'service = <name> AND kind = server' --sort longest --limit 10 --table`.
 - **Database time.**
-  `otelo spans 'service = <name> has(db.system.name)' --by db.query.text --rank time --table`.
+  `otelo spans 'service = <name> AND has(db.system.name)' --by db.query.text --rank time --table`.
   An app that writes values into the SQL text gets one group per value, which spreads one
   slow query over many small groups.
 - **Memory.** `otelo metric process.memory.usage --top 5 --table` names the 5 services that

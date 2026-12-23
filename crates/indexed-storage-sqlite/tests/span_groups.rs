@@ -183,7 +183,7 @@ fn summarize_group(group: &SpanGroup) -> (Vec<(&str, &AttributeValue)>, u64, u64
 fn spans_group_by_attributes_the_most_time_first() {
     let fixture = Fixture::new();
     let routes = fixture.group_spans(
-        r#"service = "api" kind = server has(http.request.method)"#,
+        r#"service = "api" AND kind = server AND has(http.request.method)"#,
         &["http.request.method", "http.route"],
         10,
     );

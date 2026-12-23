@@ -229,6 +229,6 @@ fn the_failed_traces_of_a_service_come_from_its_failed_spans() {
             .map(|trace| trace.trace_id)
             .collect::<Vec<_>>()
     };
-    assert_eq!(traces("service = api error = true"), [TraceId([2; 16])]);
-    assert_eq!(traces("service = web error = true"), []);
+    assert_eq!(traces("service = api AND error = true"), [TraceId([2; 16])]);
+    assert_eq!(traces("service = web AND error = true"), []);
 }

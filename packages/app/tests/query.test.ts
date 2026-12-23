@@ -49,18 +49,18 @@ test("writeLiteral writes scalars and skips the rest", () => {
 describe("addTerm", () => {
   test("joins with AND", () => {
     expect(addTerm("", "a = 1")).toBe("a = 1");
-    expect(addTerm("  b = 2 ", "a = 1")).toBe("b = 2 a = 1");
+    expect(addTerm("  b = 2 ", "a = 1")).toBe("b = 2 AND a = 1");
   });
 
   test("keeps a query that ends in the term", () => {
-    expect(addTerm("b = 2 a = 1", "a = 1")).toBe("b = 2 a = 1");
+    expect(addTerm("b = 2 AND a = 1", "a = 1")).toBe("b = 2 AND a = 1");
   });
 
   test("wraps a query with a top-level OR", () => {
-    expect(addTerm("a = 1 or b = 2", "c = 3")).toBe("(a = 1 or b = 2) c = 3");
-    expect(addTerm("(a = 1 OR b = 2)", "c = 3")).toBe("(a = 1 OR b = 2) c = 3");
-    expect(addTerm('body ~ "this or that"', "c = 3")).toBe('body ~ "this or that" c = 3');
-    expect(addTerm("color = 1", "c = 3")).toBe("color = 1 c = 3");
+    expect(addTerm("a = 1 or b = 2", "c = 3")).toBe("(a = 1 or b = 2) AND c = 3");
+    expect(addTerm("(a = 1 OR b = 2)", "c = 3")).toBe("(a = 1 OR b = 2) AND c = 3");
+    expect(addTerm('body ~ "this or that"', "c = 3")).toBe('body ~ "this or that" AND c = 3');
+    expect(addTerm("color = 1", "c = 3")).toBe("color = 1 AND c = 3");
   });
 });
 

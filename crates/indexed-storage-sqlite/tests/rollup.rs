@@ -507,7 +507,7 @@ fn lists_the_series_that_have_summaries_in_the_range() {
         ]
     );
     assert_eq!(
-        list_series_of_hour(ten_tomorrow(), "kind = gauge service = api"),
+        list_series_of_hour(ten_tomorrow(), "kind = gauge AND service = api"),
         ["queue.lag gauge"]
     );
     assert_eq!(

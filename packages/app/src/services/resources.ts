@@ -46,7 +46,7 @@ export async function getServiceResources(
   signal: AbortSignal,
 ): Promise<ServiceResources> {
   const metricQuery = {
-    q: `service = ${quoteString(query.service)} ${HOST_COLLECTOR_TERM}`,
+    q: `service = ${quoteString(query.service)} AND ${HOST_COLLECTOR_TERM}`,
     since: query.since,
     until: query.until,
     by: "service",
