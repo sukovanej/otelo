@@ -7,7 +7,7 @@ import { createDeferred, expectNoReactivityMistakes } from "@otelo/testing";
 import { createFakeApi } from "./fake-api";
 import { mountApp } from "./mount";
 
-test("log out shows that it is logging out, then asks for the password", async () => {
+test("log out shows that it is logging out, then asks for the secret", async () => {
   const loggedOut = createDeferred<void>();
   const api = createFakeApi({ logOut: () => loggedOut.promise });
 
@@ -17,7 +17,7 @@ test("log out shows that it is logging out, then asks for the password", async (
     await expect.element(page.getByRole("button", { name: "Logging out…" })).toBeDisabled();
 
     loggedOut.resolve();
-    await expect.element(page.getByLabelText("Password")).toBeInTheDocument();
+    await expect.element(page.getByLabelText("Secret")).toBeInTheDocument();
   });
 
   expectNoReactivityMistakes(artifact);
@@ -32,7 +32,7 @@ test("a log out the daemon refuses says why and stays logged in", async () => {
 
     await expect.element(page.getByRole("alert")).toHaveTextContent("503 Service Unavailable");
     await expect.element(page.getByRole("button", { name: "Log out" })).toBeEnabled();
-    await expect.element(page.getByLabelText("Password")).not.toBeInTheDocument();
+    await expect.element(page.getByLabelText("Secret")).not.toBeInTheDocument();
   });
 
   expectNoReactivityMistakes(artifact);

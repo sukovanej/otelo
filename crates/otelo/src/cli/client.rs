@@ -10,12 +10,11 @@ use otelo_api::ErrorBody;
 use ureq::http::StatusCode;
 use ureq::http::header::AUTHORIZATION;
 
-use super::login::{StoredPassword, read_stored_password};
+use super::login::{StoredSecret, read_stored_secret};
 use super::remote::{DaemonAddress, read_remote};
+use crate::secret::{SECRET_VARIABLE, read_secret_variable};
 
 const MAX_RESPONSE_BYTES: u64 = 256 * 1024 * 1024;
-
-const PASSWORD_VARIABLE: &str = "OTELO_PASSWORD";
 
 const LOCAL_DAEMON_URL: &str = "http://127.0.0.1:7070";
 
@@ -34,7 +33,7 @@ pub struct Client {
 #[derive(clap::Args)]
 pub struct DaemonArgs {
     /// Address of the otelo daemon, or the name of a remote from `otelo remote list`. The CLI
-    /// sends the password the keyring keeps for that address, or else `OTELO_PASSWORD`
+    /// sends the secret the keyring keeps for that address, or else `OTELO_SECRET`
     #[arg(
         long = "daemon",
         value_name = "DAEMON",
@@ -86,8 +85,8 @@ pub enum OutputFormat {
 
 struct Daemon {
     url: String,
-    password: Option<String>,
-    password_advice: String,
+    secret: Option<String>,
+    secret_advice: String,
 }
 
 impl DaemonArgs {
@@ -139,7 +138,7 @@ impl Client {
             .get(daemon.build_url(path))
             .query_pairs(set_params);
         let response = daemon
-            .add_password(request)
+            .add_secret(request)
             .call()
             .with_context(|| daemon.describe_unreachable())?;
         daemon.read_json_response(response)
@@ -149,7 +148,7 @@ impl Client {
         let daemon = self.resolve_daemon()?;
         let request = build_agent().put(daemon.build_url(path));
         let response = daemon
-            .add_password(request)
+            .add_secret(request)
             .send_empty()
             .with_context(|| daemon.describe_unreachable())?;
         daemon.read_json_response(response)
@@ -163,7 +162,7 @@ impl Client {
         let daemon = self.resolve_daemon()?;
         let request = build_agent().post(daemon.build_url(path));
         let response = daemon
-            .add_password(request)
+            .add_secret(request)
             .send_json(body)
             .with_context(|| daemon.describe_unreachable())?;
         daemon.read_json_response(response)
@@ -177,7 +176,7 @@ impl Client {
         let daemon = self.resolve_daemon()?;
         let request = build_agent().put(daemon.build_url(path));
         let response = daemon
-            .add_password(request)
+            .add_secret(request)
             .send_json(body)
             .with_context(|| daemon.describe_unreachable())?;
         daemon.read_json_response(response)
@@ -187,7 +186,7 @@ impl Client {
         let daemon = self.resolve_daemon()?;
         let request = build_agent().delete(daemon.build_url(path));
         let response = daemon
-            .add_password(request)
+            .add_secret(request)
             .call()
             .with_context(|| daemon.describe_unreachable())?;
         daemon.read_json_response(response)
@@ -200,29 +199,29 @@ impl Client {
         }
         let address = self.daemon_args.resolve_address()?;
         let login_command = self.daemon_args.describe_login_command();
-        let (password, password_advice) = match read_stored_password(&address) {
-            StoredPassword::Found(password) => (
-                Some(password),
-                format!("`{login_command}` replaces the password in the keyring"),
+        let (secret, secret_advice) = match read_stored_secret(&address) {
+            StoredSecret::Found(secret) => (
+                Some(secret),
+                format!("`{login_command}` replaces the secret in the keyring"),
             ),
-            StoredPassword::Missing => (
-                read_password_variable(),
+            StoredSecret::Missing => (
+                read_secret_variable(),
                 format!(
-                    "`{login_command}` stores the password in the keyring, or set \
-                     {PASSWORD_VARIABLE} to it"
+                    "`{login_command}` stores the secret in the keyring, or set \
+                     {SECRET_VARIABLE} to it"
                 ),
             ),
-            StoredPassword::KeyringUnavailable(error) => (
-                read_password_variable(),
+            StoredSecret::KeyringUnavailable(error) => (
+                read_secret_variable(),
                 format!(
-                    "the keyring is unavailable ({error}), so set {PASSWORD_VARIABLE} to the password"
+                    "the keyring is unavailable ({error}), so set {SECRET_VARIABLE} to the secret"
                 ),
             ),
         };
         let daemon = Daemon {
             url: address.to_string(),
-            password,
-            password_advice,
+            secret,
+            secret_advice,
         };
         Ok(self.daemon.get_or_init(|| daemon))
     }
@@ -233,12 +232,9 @@ impl Daemon {
         format!("{}{path}", self.url)
     }
 
-    fn add_password<Body>(
-        &self,
-        request: ureq::RequestBuilder<Body>,
-    ) -> ureq::RequestBuilder<Body> {
-        match &self.password {
-            Some(password) => request.header(AUTHORIZATION, format!("Bearer {password}")),
+    fn add_secret<Body>(&self, request: ureq::RequestBuilder<Body>) -> ureq::RequestBuilder<Body> {
+        match &self.secret {
+            Some(secret) => request.header(AUTHORIZATION, format!("Bearer {secret}")),
             None => request,
         }
     }
@@ -261,16 +257,10 @@ impl Daemon {
             |rejection| rejection.error,
         );
         if status == StatusCode::UNAUTHORIZED {
-            bail!("{message}; {}", self.password_advice);
+            bail!("{message}; {}", self.secret_advice);
         }
         bail!("{message}")
     }
-}
-
-fn read_password_variable() -> Option<String> {
-    std::env::var(PASSWORD_VARIABLE)
-        .ok()
-        .map(|password| password.trim().to_owned())
 }
 
 fn build_agent() -> ureq::Agent {

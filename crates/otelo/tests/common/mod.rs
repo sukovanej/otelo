@@ -4,8 +4,10 @@ use std::fmt::{self, Write as _};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::Path;
-use std::process::{Child, ChildStderr, Command, Output, Stdio};
+use std::process::{Child, ChildStderr, Command, Stdio};
 use std::time::{Duration, Instant};
+
+const TEST_SECRET: &str = "cUBZ/3v+9Q==";
 
 pub struct Daemon {
     child: Child,
@@ -13,7 +15,7 @@ pub struct Daemon {
     pub api_addr: String,
     pub otlp_http_addr: String,
     pub otlp_grpc_addr: String,
-    pub password: String,
+    pub secret: String,
     pub stderr_until_listening: String,
 }
 
@@ -30,41 +32,25 @@ pub fn start_daemon(data_dir: &Path) -> Daemon {
     start_daemon_with_args(data_dir, &["--own-telemetry", "off"])
 }
 
-pub fn init_data_dir(data_dir: &Path, init_args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_otelo"))
-        .arg("init")
-        .arg("--data")
-        .arg(data_dir)
-        .args(init_args)
-        .output()
-        .unwrap()
-}
-
-pub fn make_password(data_dir: &Path) -> String {
-    let output = init_data_dir(data_dir, &["--new-password"]);
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8(output.stdout).unwrap().trim().to_owned()
-}
-
 pub fn start_daemon_with_args(data_dir: &Path, args: &[&str]) -> Daemon {
-    let password = make_password(data_dir);
-    spawn_daemon(data_dir, args, password)
+    spawn_daemon(data_dir, args, Some(TEST_SECRET))
 }
 
 pub fn start_daemon_without_auth(data_dir: &Path) -> Daemon {
     spawn_daemon(
         data_dir,
         &["--own-telemetry", "off", "--unsafe-no-auth"],
-        String::new(),
+        None,
     )
 }
 
-fn spawn_daemon(data_dir: &Path, args: &[&str], password: String) -> Daemon {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_otelo"))
+fn spawn_daemon(data_dir: &Path, args: &[&str], secret: Option<&str>) -> Daemon {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_otelo"));
+    command.env_remove("OTELO_SECRET");
+    if let Some(secret) = secret {
+        command.env("OTELO_SECRET", secret);
+    }
+    let mut child = command
         .args([
             "serve",
             "--listen",
@@ -105,7 +91,7 @@ fn spawn_daemon(data_dir: &Path, args: &[&str], password: String) -> Daemon {
         otlp_grpc_addr: read_log_field("otlp_grpc"),
         child,
         stderr,
-        password,
+        secret: secret.unwrap_or_default().to_owned(),
         stderr_until_listening,
     }
 }
@@ -115,12 +101,12 @@ impl Daemon {
         let mut command = Command::new(env!("CARGO_BIN_EXE_otelo"));
         command
             .env("OTELO_URL", format!("http://{}", self.api_addr))
-            .env("OTELO_PASSWORD", &self.password);
+            .env("OTELO_SECRET", &self.secret);
         command
     }
 
     pub fn bearer_header(&self) -> String {
-        format!("Bearer {}", self.password)
+        format!("Bearer {}", self.secret)
     }
 }
 

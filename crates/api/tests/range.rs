@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use jiff::Timestamp;
 use otelo_api::{
-    Api, DefaultSince, RangeSignals, convert_to_unix_nanos, parse_duration, parse_time,
+    Api, ApiAccess, DefaultSince, RangeSignals, convert_to_unix_nanos, parse_duration, parse_time,
 };
 use otelo_indexed_storage_sqlite::{Day, RetentionDays, Sqlite};
 use otelo_query::Signal;
@@ -39,6 +39,7 @@ fn caps_the_range_at_the_retention_of_its_signals() {
     let api = Api::new(
         Arc::new(Sqlite::open(dir.path(), INDEX_RETENTION_DAYS, BTreeSet::new()).unwrap()),
         Arc::new(StateFile::open(dir.path()).unwrap()),
+        ApiAccess::Open,
         CancellationToken::new(),
     );
     let range = api

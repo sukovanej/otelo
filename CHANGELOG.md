@@ -16,6 +16,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The query field selects its first suggestion, and Enter takes the selected one. Enter runs the query when the suggestions are closed or the word is already written out.
 - Completion suggests `and` and `or` only after a space, not right after a closing quote or parenthesis.
 - A query needs an `AND` or an `OR` between two terms. `level = fatal service = api` used to mean `level = fatal AND service = api`, and is now an error that names the column of the second term. A saved dashboard, a script, or a link with such a query needs the `AND` added.
+- `otelo serve` reads the secret of the API from `OTELO_SECRET`, and does not start without it. It used to check a password whose hash `otelo init` kept in the data directory. Set `OTELO_SECRET` to the old password, and the secrets that `otelo login` stored keep working.
+- The CLI reads `OTELO_SECRET` instead of `OTELO_PASSWORD`. The body of `POST /api/login` holds `secret` instead of `password`, and the cookie is `otelo_secret`, so each browser has to log in once more.
+
+### Removed
+
+- `otelo init`. `openssl rand -hex 32` generates a secret, and `otelo serve` makes the data directory.
 
 ## [0.0.9](https://github.com/sukovanej/otelo/compare/v0.0.8...v0.0.9) - 2026-12-21
 

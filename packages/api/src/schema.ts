@@ -152,7 +152,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Checks the password, and sets it as the cookie `otelo_password`, which
+         * Checks the secret, and sets it as the cookie `otelo_secret`, which
          *     the browser then sends with every request.
          */
         post: operations["log_in"];
@@ -171,7 +171,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Clears the cookie `otelo_password`. */
+        /** Clears the cookie `otelo_secret`. */
         post: operations["log_out"];
         delete?: never;
         options?: never;
@@ -804,9 +804,9 @@ export interface components {
             span_id: string | null;
             trace_id: string | null;
         };
-        /** @description The password that `otelo init` printed. */
+        /** @description The secret that the daemon read from `OTELO_SECRET`. */
         LoginBody: {
-            password: string;
+            secret: string;
         };
         /** @description Log lines, newest first. */
         Logs: {
@@ -1726,7 +1726,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The password is in the cookie `otelo_password` */
+            /** @description The secret is in the cookie `otelo_secret` */
             204: {
                 headers: {
                     [name: string]: unknown;

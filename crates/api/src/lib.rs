@@ -35,7 +35,7 @@ use utoipa_axum::routes;
 use crate::error::{ApiError, ApiResult};
 use crate::time::check_limit;
 
-pub use auth::{LoginBody, require_password};
+pub use auth::{ApiAccess, ApiSecret, LoginBody, require_secret};
 pub use catalog::{
     CompletionKind, Completions, FieldBody, FieldOriginBody, FieldValueBody, SignalName,
     SuggestionBody,
@@ -80,8 +80,8 @@ const HOUR_NS: i64 = 3_600_000_000_000;
     info(
         title = "otelo",
         description = "Query the logs, traces, and metrics that otelo keeps. Every path but \
-            the login and the logout needs the password of `otelo init`, as the cookie \
-            `otelo_password` or as `Authorization: Bearer <password>`."
+            the login and the logout needs the `OTELO_SECRET` of the daemon, as the cookie \
+            `otelo_secret` or as `Authorization: Bearer <secret>`."
     ),
     components(schemas(SignalName, SpanGroupRank, SpanSort))
 )]
@@ -91,6 +91,7 @@ struct OpenApiInfo;
 pub struct Api {
     storage: Arc<dyn Storage>,
     state: Arc<StateFile>,
+    access: ApiAccess,
     shutdown: CancellationToken,
 }
 
@@ -222,11 +223,13 @@ impl Api {
     pub const fn new(
         storage: Arc<dyn Storage>,
         state: Arc<StateFile>,
+        access: ApiAccess,
         shutdown: CancellationToken,
     ) -> Self {
         Self {
             storage,
             state,
+            access,
             shutdown,
         }
     }

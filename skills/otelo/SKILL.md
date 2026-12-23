@@ -20,10 +20,10 @@ printed it. Say what the telemetry does not show, too, such as a service that se
   or else `http://127.0.0.1:7070`.
 - `otelo remote list` prints the names, such as `mudro`. When the user says "production" or
   names a server, pick its remote; ask when two could fit.
-- The CLI sends the password that the keyring keeps for the address, or else
-  `OTELO_PASSWORD`. On `Error: no password`, ask the user to run
-  `otelo login --daemon <name>`, which reads it from their terminal. The user types the
-  password, and it stays out of your commands.
+- The CLI sends the secret that the keyring keeps for the address, or else `OTELO_SECRET`.
+  On `Error: the request has no secret`, ask the user to run `otelo login --daemon <name>`,
+  which reads it from their terminal. The user types the secret, and it stays out of your
+  commands.
 - Run the `otelo` on the PATH. A freshly built `target/debug/otelo` is a new program to the
   macOS Keychain, so a remote query from it makes the user approve every call.
 

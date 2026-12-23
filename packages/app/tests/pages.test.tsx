@@ -125,11 +125,11 @@ test("the dashboards page lists the dashboards", async () => {
   expectNoReactivityMistakes(artifact);
 });
 
-test("a login with the password brings the app back", async () => {
-  const sentPasswords: string[] = [];
+test("a login with the secret brings the app back", async () => {
+  const sentSecrets: string[] = [];
   const api = createFakeApi({
-    logIn: (password) => {
-      sentPasswords.push(password);
+    logIn: (secret) => {
+      sentSecrets.push(secret);
       return Promise.resolve();
     },
   });
@@ -137,11 +137,11 @@ test("a login with the password brings the app back", async () => {
   const { artifact } = await captureArtifact(async () => {
     const { login } = mountApp(api, "/nowhere");
     login.askForLogin();
-    await userEvent.fill(page.getByLabelText("Password"), "hunter2");
+    await userEvent.fill(page.getByLabelText("Secret"), "hunter2");
     await userEvent.click(page.getByRole("button", { name: "Log in" }));
     await expect.element(page.getByRole("button", { name: "Log out" })).toBeInTheDocument();
   });
 
-  expect(sentPasswords).toEqual(["hunter2"]);
+  expect(sentSecrets).toEqual(["hunter2"]);
   expectNoReactivityMistakes(artifact);
 });

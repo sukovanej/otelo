@@ -12,6 +12,7 @@ axum = { workspace = true }
 futures-util = { workspace = true }
 jiff = { workspace = true }
 serde = { workspace = true }
+sha2 = { workspace = true }
 otelo-query = { workspace = true }
 otelo-state = { workspace = true }
 otelo-indexed-storage = { workspace = true }
