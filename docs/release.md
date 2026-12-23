@@ -3,7 +3,7 @@ created: 2026-10-03T19:13:23Z
 ---
 # Release
 
-otelo ships as one binary per target on GitHub Releases: macOS and Linux, on aarch64 and x86_64. [[./platforms.md]] says where each part runs.
+otelo ships as one binary per target on GitHub Releases: Linux on aarch64 and x86_64, and macOS on Apple silicon. [[./platforms.md]] says where each part runs.
 
 ## Install and update
 
