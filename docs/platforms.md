@@ -4,7 +4,7 @@ parent: ./design.md
 ---
 # Platforms
 
-A server runs Linux. The daemon also runs on macOS, but only for development on a Mac. The CLI runs on both. Releases cover Linux on aarch64 and x86_64, and macOS on Apple silicon. [[./design.md]] has the rest of the product.
+A server runs Linux. The daemon also runs on macOS, but only for development on a Mac. The CLI runs anywhere, Windows included. Releases cover Linux on aarch64 and x86_64, and macOS on Apple silicon. [[./design.md]] has the rest of the product.
 
 ## What differs
 
