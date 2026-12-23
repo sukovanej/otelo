@@ -4,6 +4,7 @@ use anyhow::{Context, bail};
 
 use super::client::DaemonArgs;
 use super::remote::DaemonAddress;
+use crate::secret::SECRET_VARIABLE;
 
 const KEYRING_SERVICE: &str = "otelo";
 
@@ -19,42 +20,42 @@ pub struct LogoutArgs {
     daemon: DaemonArgs,
 }
 
-pub enum StoredPassword {
+pub enum StoredSecret {
     Found(String),
     Missing,
     KeyringUnavailable(keyring::Error),
 }
 
-pub fn store_daemon_password(args: &LoginArgs) -> anyhow::Result<()> {
+pub fn store_daemon_secret(args: &LoginArgs) -> anyhow::Result<()> {
     let address = args.daemon.resolve_address()?;
     let entry = open_keyring_entry(&address)?;
-    let password = read_password(&format!("Password of {address}: "))?;
+    let secret = read_secret(&format!("Secret of {address}: "))?;
     entry
-        .set_password(&password)
+        .set_password(&secret)
         .map_err(|error| describe_unavailable_keyring(&error))
 }
 
-pub fn delete_daemon_password(args: &LogoutArgs) -> anyhow::Result<()> {
+pub fn delete_daemon_secret(args: &LogoutArgs) -> anyhow::Result<()> {
     let address = args.daemon.resolve_address()?;
-    match read_stored_password(&address) {
-        StoredPassword::Found(_) => delete_stored_password(&address),
-        StoredPassword::Missing => bail!("the keyring has no password of {address}"),
-        StoredPassword::KeyringUnavailable(error) => Err(describe_unavailable_keyring(&error)),
+    match read_stored_secret(&address) {
+        StoredSecret::Found(_) => delete_stored_secret(&address),
+        StoredSecret::Missing => bail!("the keyring has no secret of {address}"),
+        StoredSecret::KeyringUnavailable(error) => Err(describe_unavailable_keyring(&error)),
     }
 }
 
 #[must_use]
-pub fn read_stored_password(address: &DaemonAddress) -> StoredPassword {
-    let password = keyring::Entry::new(KEYRING_SERVICE, &address.to_string())
+pub fn read_stored_secret(address: &DaemonAddress) -> StoredSecret {
+    let secret = keyring::Entry::new(KEYRING_SERVICE, &address.to_string())
         .and_then(|entry| entry.get_password());
-    match password {
-        Ok(password) => StoredPassword::Found(password),
-        Err(keyring::Error::NoEntry) => StoredPassword::Missing,
-        Err(error) => StoredPassword::KeyringUnavailable(error),
+    match secret {
+        Ok(secret) => StoredSecret::Found(secret),
+        Err(keyring::Error::NoEntry) => StoredSecret::Missing,
+        Err(error) => StoredSecret::KeyringUnavailable(error),
     }
 }
 
-pub fn delete_stored_password(address: &DaemonAddress) -> anyhow::Result<()> {
+pub fn delete_stored_secret(address: &DaemonAddress) -> anyhow::Result<()> {
     open_keyring_entry(address)?
         .delete_credential()
         .map_err(|error| describe_unavailable_keyring(&error))
@@ -66,22 +67,22 @@ fn open_keyring_entry(address: &DaemonAddress) -> anyhow::Result<keyring::Entry>
 }
 
 fn describe_unavailable_keyring(error: &keyring::Error) -> anyhow::Error {
-    anyhow::anyhow!("the keyring is unavailable ({error}); set OTELO_PASSWORD instead")
+    anyhow::anyhow!("the keyring is unavailable ({error}); set {SECRET_VARIABLE} instead")
 }
 
-fn read_password(prompt: &str) -> anyhow::Result<String> {
-    let password = if io::stdin().is_terminal() {
-        rpassword::prompt_password(prompt).context("read the password from the terminal")?
+fn read_secret(prompt: &str) -> anyhow::Result<String> {
+    let secret = if io::stdin().is_terminal() {
+        rpassword::prompt_password(prompt).context("read the secret from the terminal")?
     } else {
         let mut line = String::new();
         io::stdin()
             .read_line(&mut line)
-            .context("read the password from stdin")?;
+            .context("read the secret from stdin")?;
         line
     };
-    let password = password.trim();
-    if password.is_empty() {
-        bail!("the password is empty");
+    let secret = secret.trim();
+    if secret.is_empty() {
+        bail!("the secret is empty");
     }
-    Ok(password.to_owned())
+    Ok(secret.to_owned())
 }

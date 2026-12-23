@@ -8,7 +8,7 @@ use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 
 use super::client::{OutputArgs, OutputFormat, print_json};
-use super::login::{StoredPassword, delete_stored_password, read_stored_password};
+use super::login::{StoredSecret, delete_stored_secret, read_stored_secret};
 use super::table::Table;
 
 #[derive(clap::Args)]
@@ -32,7 +32,7 @@ enum RemoteCommand {
         #[arg(help = "The address of its API, such as https://otelo.mudro.cz")]
         address: DaemonAddress,
     },
-    /// Remove a remote, and the password of its address unless another remote has it
+    /// Remove a remote, and the secret of its address unless another remote has it
     Remove {
         /// The name of the remote
         name: String,
@@ -111,7 +111,7 @@ pub fn change_and_print_remotes(args: &RemoteArgs) -> anyhow::Result<()> {
                 },
             );
             write_remotes(&remotes_file, &remotes)?;
-            eprintln!("`otelo login --daemon {name}` stores its password in the keyring.");
+            eprintln!("`otelo login --daemon {name}` stores its secret in the keyring.");
         }
         RemoteCommand::Remove { name } => {
             let removed = remotes
@@ -122,12 +122,9 @@ pub fn change_and_print_remotes(args: &RemoteArgs) -> anyhow::Result<()> {
                 .values()
                 .any(|remote| remote.address == removed.address);
             if !address_has_other_remote
-                && matches!(
-                    read_stored_password(&removed.address),
-                    StoredPassword::Found(_)
-                )
+                && matches!(read_stored_secret(&removed.address), StoredSecret::Found(_))
             {
-                delete_stored_password(&removed.address)?;
+                delete_stored_secret(&removed.address)?;
             }
         }
     }

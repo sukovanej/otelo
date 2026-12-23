@@ -1811,6 +1811,7 @@ dependencies = [
  "otelo-state",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -1935,15 +1936,12 @@ name = "otelo-state"
 version = "0.0.9"
 dependencies = [
  "anyhow",
- "data-encoding",
- "getrandom 0.4.4",
  "jiff",
  "otelo-indexed-storage",
  "otelo-query",
  "rusqlite",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "utoipa",
 ]

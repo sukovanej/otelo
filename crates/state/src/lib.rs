@@ -1,15 +1,12 @@
 mod dashboard;
-mod password;
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 use otelo_indexed_storage::{IndexedAttribute, IndexedSignal};
 use otelo_query::Signal;
-use rusqlite::{Connection, OptionalExtension};
-
-use crate::password::{generate_password, hash_password};
+use rusqlite::Connection;
 
 pub use dashboard::{
     ChartKind, Dashboard, DashboardDefinition, DashboardId, DashboardList, DashboardSummary,
@@ -88,33 +85,5 @@ impl StateFile {
             (Signal::from(attribute.signal()).name(), attribute.key()),
         )?;
         Ok(removed > 0)
-    }
-
-    pub fn has_password(&self) -> anyhow::Result<bool> {
-        Ok(self.read_password_hash()?.is_some())
-    }
-
-    pub fn replace_password(&self) -> anyhow::Result<String> {
-        let password = generate_password()?;
-        self.open_connection()?.execute(
-            "INSERT INTO passwords (id, hash) VALUES (1, ?1)
-             ON CONFLICT (id) DO UPDATE SET hash = excluded.hash",
-            [hash_password(&password)],
-        )?;
-        Ok(password)
-    }
-
-    pub fn is_password(&self, candidate: &str) -> anyhow::Result<bool> {
-        let Some(hash) = self.read_password_hash()? else {
-            bail!("otelo has no password; `otelo init` makes one");
-        };
-        Ok(hash == hash_password(candidate))
-    }
-
-    fn read_password_hash(&self) -> anyhow::Result<Option<[u8; 32]>> {
-        Ok(self
-            .open_connection()?
-            .query_row("SELECT hash FROM passwords", [], |row| row.get(0))
-            .optional()?)
     }
 }

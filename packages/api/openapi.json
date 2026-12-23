@@ -2,7 +2,7 @@
   "openapi": "3.2.0",
   "info": {
     "title": "otelo",
-    "description": "Query the logs, traces, and metrics that otelo keeps. Every path but the login and the logout needs the password of `otelo init`, as the cookie `otelo_password` or as `Authorization: Bearer <password>`.",
+    "description": "Query the logs, traces, and metrics that otelo keeps. Every path but the login and the logout needs the `OTELO_SECRET` of the daemon, as the cookie `otelo_secret` or as `Authorization: Bearer <secret>`.",
     "license": {
       "name": "MIT",
       "identifier": "MIT"
@@ -462,7 +462,7 @@
     },
     "/api/login": {
       "post": {
-        "summary": "Checks the password, and sets it as the cookie `otelo_password`, which\nthe browser then sends with every request.",
+        "summary": "Checks the secret, and sets it as the cookie `otelo_secret`, which\nthe browser then sends with every request.",
         "operationId": "log_in",
         "requestBody": {
           "content": {
@@ -476,7 +476,7 @@
         },
         "responses": {
           "204": {
-            "description": "The password is in the cookie `otelo_password`"
+            "description": "The secret is in the cookie `otelo_secret`"
           },
           "401": {
             "content": {
@@ -492,7 +492,7 @@
     },
     "/api/logout": {
       "post": {
-        "summary": "Clears the cookie `otelo_password`.",
+        "summary": "Clears the cookie `otelo_secret`.",
         "operationId": "log_out",
         "responses": {
           "204": {
@@ -2378,12 +2378,12 @@
       },
       "LoginBody": {
         "type": "object",
-        "description": "The password that `otelo init` printed.",
+        "description": "The secret that the daemon read from `OTELO_SECRET`.",
         "required": [
-          "password"
+          "secret"
         ],
         "properties": {
-          "password": {
+          "secret": {
             "type": "string"
           }
         }

@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use otelo::{cli, init, reindex, serve, update};
+use otelo::{cli, reindex, serve, update};
 
 #[derive(Parser)]
 #[command(version, about = "Deploy, run, and observe the apps on one server")]
@@ -10,9 +10,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Make the password of a data directory, and print it once
-    Init(init::InitArgs),
-    /// Run the daemon
+    /// Run the daemon, whose API needs the secret in `OTELO_SECRET`
     Serve(serve::ServeArgs),
     /// Build telemetry.sqlite again from the journal, with the daemon stopped
     Reindex(reindex::ReindexArgs),
@@ -43,9 +41,9 @@ enum Command {
     Dashboard(cli::DashboardArgs),
     /// List, add, or remove the otelo daemons on other machines that --daemon can name
     Remote(cli::RemoteArgs),
-    /// Store the password of a daemon in the keyring, read from the terminal or stdin
+    /// Store the secret of a daemon in the keyring, read from the terminal or stdin
     Login(cli::LoginArgs),
-    /// Delete the password of a daemon from the keyring
+    /// Delete the secret of a daemon from the keyring
     Logout(cli::LogoutArgs),
     /// Print the spec of the query API that /api/openapi.json serves, without a daemon
     Openapi,
@@ -55,7 +53,6 @@ enum Command {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
-        Command::Init(args) => init::init_data_directory(&args),
         Command::Serve(args) => serve::run_daemon(args),
         Command::Reindex(args) => reindex::reindex_telemetry(&args),
         Command::Logs(args) => cli::print_logs(&args),
@@ -71,8 +68,8 @@ fn main() -> anyhow::Result<()> {
         Command::Index(args) => cli::change_and_print_indexes(&args),
         Command::Dashboard(args) => cli::change_and_print_dashboards(&args),
         Command::Remote(args) => cli::change_and_print_remotes(&args),
-        Command::Login(args) => cli::store_daemon_password(&args),
-        Command::Logout(args) => cli::delete_daemon_password(&args),
+        Command::Login(args) => cli::store_daemon_secret(&args),
+        Command::Logout(args) => cli::delete_daemon_secret(&args),
         Command::Openapi => {
             println!("{}", otelo_api::build_openapi_spec().to_pretty_json()?);
             Ok(())

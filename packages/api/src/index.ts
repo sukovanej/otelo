@@ -148,7 +148,7 @@ export interface Api {
     signal: IndexedSignal,
     key: string,
   ) => Promise<OkBody<"/api/indexes/{signal}/{key}", "put">>;
-  readonly logIn: (password: string) => Promise<void>;
+  readonly logIn: (secret: string) => Promise<void>;
   readonly logOut: () => Promise<void>;
   readonly subscribeToIndexing: (onIndexing: (indexing: Indexing) => void) => () => void;
 }
@@ -200,9 +200,9 @@ export function createApi(fetchFromDaemon: typeof fetch): Api {
     deleteDashboard: (id) => requestJson("DELETE", `/api/dashboards/${id}`),
     addIndex: (signal, key) =>
       requestJson("PUT", `/api/indexes/${signal}/${encodeURIComponent(key)}`),
-    logIn: (password) =>
+    logIn: (secret) =>
       sendRequest(fetchFromDaemon, "POST", "/api/login", undefined, {
-        password,
+        secret,
       } satisfies LoginBody).then(() => undefined),
     logOut: () => sendRequest(fetchFromDaemon, "POST", "/api/logout").then(() => undefined),
     subscribeToIndexing,

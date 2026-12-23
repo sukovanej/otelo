@@ -10,6 +10,16 @@ curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sukovanej/otelo/release
 
 The installer puts `otelo` in `~/.local/bin`. Releases cover Linux on aarch64 and x86_64, and macOS on Apple silicon. The server runs on Linux. The macOS build is for the CLI on your own machine.
 
+## Run
+
+`otelo serve` runs the daemon. It reads one secret from `OTELO_SECRET`, and the web UI and the CLI need that secret to read the telemetry. Generate it once and keep it where the service manager can pass it to the daemon, such as an `EnvironmentFile` of a systemd unit:
+
+```sh
+echo "OTELO_SECRET=$(openssl rand -hex 32)"
+```
+
+The CLI sends the secret of a daemon from the keyring of the OS, where `otelo login` puts it, or else from `OTELO_SECRET`.
+
 ## Update
 
 ```sh

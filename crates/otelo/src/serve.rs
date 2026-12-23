@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::{Context, ensure};
+use anyhow::{Context, bail, ensure};
 use axum::routing::get;
 use axum::{Router, middleware};
 use tokio::net::TcpListener;
@@ -12,8 +12,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::own::{self, Destination};
 use crate::retention::Retention;
+use crate::secret::{SECRET_VARIABLE, read_secret_variable};
 use crate::ui;
-use otelo_api::{self as api, Api};
+use otelo_api::{self as api, Api, ApiAccess};
 use otelo_host::{Collector, HostIdentity};
 use otelo_indexed_storage::{PipelineMeters, Storage, StorageSize, now_unix_nanos};
 use otelo_indexed_storage_sqlite::{FrameMapper, Sqlite};
@@ -62,7 +63,7 @@ pub struct ServeArgs {
     #[arg(long, default_value = "self")]
     own_telemetry: Destination,
 
-    /// Serve the API without a password, for local development; the HTTP server
+    /// Serve the API without a secret, for local development; the HTTP server
     /// has to listen on a loopback address
     #[arg(long)]
     unsafe_no_auth: bool,
@@ -90,6 +91,7 @@ pub fn run_daemon(args: ServeArgs) -> anyhow::Result<()> {
         "--unsafe-no-auth needs a loopback address for --listen, not {}",
         args.api_addr
     );
+    let access = resolve_api_access(args.unsafe_no_auth)?;
     let retention = Retention::from_defaults()?;
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -124,7 +126,8 @@ pub fn run_daemon(args: ServeArgs) -> anyhow::Result<()> {
                     shutdown.cancel();
                 }
             });
-            let result = serve_until_shutdown(args, retention, listeners, host, shutdown).await;
+            let result =
+                serve_until_shutdown(args, access, retention, listeners, host, shutdown).await;
             if let Some(own_telemetry) = own_telemetry {
                 tokio::task::spawn_blocking(move || own_telemetry.shut_down_exporters())
                     .await
@@ -134,8 +137,24 @@ pub fn run_daemon(args: ServeArgs) -> anyhow::Result<()> {
         })
 }
 
+fn resolve_api_access(unsafe_no_auth: bool) -> anyhow::Result<ApiAccess> {
+    if unsafe_no_auth {
+        return Ok(ApiAccess::Open);
+    }
+    let Some(secret) = read_secret_variable() else {
+        bail!(
+            "set {SECRET_VARIABLE} to the secret of the API; `openssl rand -hex 32` generates one"
+        );
+    };
+    let secret = secret
+        .parse()
+        .with_context(|| format!("read {SECRET_VARIABLE}"))?;
+    Ok(ApiAccess::WithSecret(secret))
+}
+
 async fn serve_until_shutdown(
     args: ServeArgs,
+    access: ApiAccess,
     retention: Retention,
     listeners: Listeners,
     host: HostIdentity,
@@ -144,15 +163,8 @@ async fn serve_until_shutdown(
     std::fs::create_dir_all(&args.data_dir)
         .with_context(|| format!("make the data directory {}", args.data_dir.display()))?;
     let state = Arc::new(StateFile::open(&args.data_dir)?);
-    if args.unsafe_no_auth {
-        tracing::warn!("the API needs no password: --unsafe-no-auth");
-    } else {
-        ensure!(
-            state.has_password()?,
-            "{} has no password; `otelo init --data {}` makes one",
-            args.data_dir.display(),
-            args.data_dir.display()
-        );
+    if matches!(access, ApiAccess::Open) {
+        tracing::warn!("the API needs no secret: --unsafe-no-auth");
     }
     let storage = Sqlite::open(
         &args.data_dir,
@@ -178,7 +190,12 @@ async fn serve_until_shutdown(
     )?;
     let intake = Intake::new(Arc::clone(&journal), Arc::clone(&meters));
     let storage: Arc<dyn Storage> = Arc::new(storage);
-    let api = Api::new(Arc::clone(&storage), Arc::clone(&state), shutdown.clone());
+    let api = Api::new(
+        Arc::clone(&storage),
+        Arc::clone(&state),
+        access,
+        shutdown.clone(),
+    );
     let Listeners {
         api: api_listener,
         otlp_http,
@@ -192,7 +209,7 @@ async fn serve_until_shutdown(
         "listening"
     );
     let serve_api = async {
-        axum::serve(api_listener, build_daemon_router(api, args.unsafe_no_auth))
+        axum::serve(api_listener, build_daemon_router(api))
             .with_graceful_shutdown(shutdown.clone().cancelled_owned())
             .await
             .context("serve HTTP")
@@ -301,16 +318,12 @@ async fn bind_listener(addr: SocketAddr) -> anyhow::Result<TcpListener> {
         .with_context(|| format!("listen on {addr}"))
 }
 
-fn build_daemon_router(api: Api, unsafe_no_auth: bool) -> Router {
-    let router = Router::new()
+fn build_daemon_router(api: Api) -> Router {
+    Router::new()
         .route("/health", get(|| async { "ok" }))
         .merge(api::build_router(api.clone()))
-        .fallback(ui::serve_ui);
-    if unsafe_no_auth {
-        router
-    } else {
-        router.layer(middleware::from_fn_with_state(api, api::require_password))
-    }
+        .fallback(ui::serve_ui)
+        .layer(middleware::from_fn_with_state(api, api::require_secret))
 }
 
 fn listen_for_shutdown_signal() -> io::Result<impl Future<Output = ()>> {
