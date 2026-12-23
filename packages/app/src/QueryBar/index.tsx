@@ -12,6 +12,7 @@ import { highlightQuery } from "../highlight";
 import type { ListResult, ListState } from "../list";
 import LiveToggle from "../LiveToggle";
 import PageBar from "../PageBar";
+import { findExpressions, removeExpression } from "../query";
 import QueryBarFieldCard from "./query-bar-field-card";
 
 interface ViewOption<V extends string> {
@@ -22,7 +23,6 @@ interface ViewOption<V extends string> {
 interface QueryBarProps<V extends string, R extends ListResult<V>, S extends string> {
   readonly list: ListState<V, R, S>;
   readonly signal: Signal;
-  readonly placeholder: string;
   readonly views: ReadonlyArray<ViewOption<V>>;
   readonly filterSidebar?: FilterSidebarState;
   readonly ref: (input: HTMLInputElement) => void;
@@ -39,15 +39,18 @@ export default function QueryBar<V extends string, R extends ListResult<V>, S ex
       fetched={list().fetched}
       top={
         <form
-          class="flex flex-wrap items-center gap-2 sm:flex-nowrap"
+          class="flex flex-wrap items-start gap-2 sm:flex-nowrap"
           onSubmit={(e) => {
             e.preventDefault();
             list().runDraftQuery();
           }}
         >
           <QueryInput
+            label="Query"
             value={list().shownQuery()}
             highlight={highlightQuery}
+            findExpressions={findExpressions}
+            removeExpression={removeExpression}
             complete={(query, cursorInChars, abort) =>
               api
                 .completeQuery(
@@ -77,7 +80,6 @@ export default function QueryBar<V extends string, R extends ListResult<V>, S ex
             }
             onInput={(query) => list().setDraftQuery(query)}
             onSubmit={() => list().runDraftQuery()}
-            placeholder={props.placeholder}
             size="lg"
             ref={props.ref}
           />

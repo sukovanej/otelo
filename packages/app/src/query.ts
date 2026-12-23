@@ -1,4 +1,5 @@
 import type { AttributeValue } from "@otelo/api";
+import type { QueryRange } from "@otelo/ui";
 
 import { isKeyword, isWordChar, lexQuery, type Token, type TokenType } from "./lexer";
 
@@ -132,13 +133,52 @@ export function replaceFieldTerm(
   newTerm: string | undefined,
 ): string {
   if (!shownTerm) return newTerm === undefined ? query : appendTerm(query.trim(), newTerm);
-  const before = query.slice(0, shownTerm.start);
-  const after = query.slice(shownTerm.end);
-  if (newTerm !== undefined) return before + newTerm + after;
-  const afterWithoutAnd = after.replace(/^\s*and(?=[\s(])/i, "");
-  const beforeWithoutAnd =
-    afterWithoutAnd === after ? before.replace(/(^|[\s)])and\s*$/i, "$1") : before;
-  return `${beforeWithoutAnd.trimEnd()} ${afterWithoutAnd.trimStart()}`.trim();
+  if (newTerm === undefined) return removeExpression(query, shownTerm);
+  return query.slice(0, shownTerm.start) + newTerm + query.slice(shownTerm.end);
+}
+
+export function findExpressions(query: string): QueryRange[] {
+  const tokens = lexQuery(query);
+  const expressions: QueryRange[] = [];
+  let index = 0;
+  while (index < tokens.length) {
+    const start = tokens[index]?.start ?? 0;
+    const tokenCount = countExpressionTokens(query, tokens.slice(index));
+    const end = tokens[index + tokenCount - 1]?.end;
+    if (tokenCount > 0 && end !== undefined) expressions.push({ start, end });
+    index += Math.max(1, tokenCount);
+  }
+  return expressions;
+}
+
+// Takes along each NOT and each pair of parentheses that holds nothing else, and the AND or OR
+// that joins the expression. AND binds tighter, so between the two it is the one to go.
+export function removeExpression(query: string, expression: QueryRange): string {
+  const tokens = lexQuery(query);
+  const readWord = (index: number) => {
+    const token = tokens[index];
+    return token && query.slice(token.start, token.end).toLowerCase();
+  };
+  let first = tokens.findIndex((token) => token.start >= expression.start);
+  let last = tokens.findLastIndex((token) => token.end <= expression.end);
+  for (;;) {
+    if (readWord(first - 1) === "not") {
+      first--;
+    } else if (readWord(first - 1) === "(" && readWord(last + 1) === ")") {
+      first--;
+      last++;
+    } else {
+      break;
+    }
+  }
+  const joinedBefore = readWord(first - 1);
+  const joinedAfter = readWord(last + 1);
+  if (joinedAfter === "and" || (joinedAfter === "or" && joinedBefore !== "and")) last++;
+  else if (joinedBefore === "and" || joinedBefore === "or") first--;
+  const before = query.slice(0, tokens[first]?.start).trimEnd();
+  const after = query.slice(tokens[last]?.end).trimStart();
+  const touching = before.endsWith("(") || after.startsWith(")");
+  return `${before}${touching ? "" : " "}${after}`.trim();
 }
 
 export function removeFieldTerm(
@@ -162,6 +202,29 @@ export function writeTemplateTerm(template: string): string | undefined {
 function appendTerm(query: string, term: string): string {
   if (query === "") return term;
   return hasTopLevelOr(query) ? `(${query}) AND ${term}` : `${query} AND ${term}`;
+}
+
+function countExpressionTokens(query: string, tokens: ReadonlyArray<Token>): number {
+  const readWord = (token: Token | undefined) =>
+    token && query.slice(token.start, token.end).toLowerCase();
+  const isField = (token: Token | undefined) =>
+    token?.type === "backticked" ||
+    (token?.type === "word" && !/^[-0-9]|^(and|or|not)$/i.test(readWord(token) ?? ""));
+  const isValue = (token: Token | undefined) =>
+    token !== undefined && VALUE_TOKEN_TYPES.has(token.type) && !isKeyword(readWord(token) ?? "");
+
+  const [first, second, third, fourth] = tokens;
+  if (readWord(first) === "has" && second?.type === "(") {
+    return isField(third) && fourth?.type === ")" ? 4 : 0;
+  }
+  if (!isField(first)) return 0;
+  if (second?.type === "operator") return isValue(third) ? 3 : 0;
+  if (readWord(second) !== "in") return 0;
+  const listTokens = listTokensOfOpenList(tokens.slice(2));
+  const isWellFormed =
+    listTokens.length % 2 === 1 &&
+    listTokens.every((token, index) => (index % 2 === 0 ? isValue(token) : token.type === ","));
+  return isWellFormed ? listTokens.length + 4 : 0;
 }
 
 function listTokensOfOpenList(tokens: ReadonlyArray<Token>): ReadonlyArray<Token> {

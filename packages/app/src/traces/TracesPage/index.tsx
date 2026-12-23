@@ -101,7 +101,6 @@ export default function TracesPage() {
       <QueryBar
         list={list}
         signal="spans"
-        placeholder='service = "api" AND duration > 500ms AND error = true'
         views={VIEWS}
         filterSidebar={filterSidebar}
         ref={(el) => (queryInput = el)}

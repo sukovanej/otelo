@@ -25,6 +25,7 @@ export { default as NumberIcon } from "./NumberIcon";
 export { default as PencilIcon } from "./PencilIcon";
 export { default as PlusIcon } from "./PlusIcon";
 export { default as ResizeIcon } from "./ResizeIcon";
+export { default as SearchIcon } from "./SearchIcon";
 export { default as ServicesIcon } from "./ServicesIcon";
 export { default as SpanIcon } from "./SpanIcon";
 export { default as TracesIcon } from "./TracesIcon";

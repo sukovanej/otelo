@@ -8,22 +8,15 @@ import { fieldLabel } from "../../classes";
 import { createWholeFetch } from "../../fetch";
 import { highlightQuery } from "../../highlight";
 import { listGroupingOptions, summarizeMetricNames } from "../../metrics/metric";
-import { quoteString } from "../../query";
+import { findExpressions, quoteString, removeExpression } from "../../query";
 import { createWholeRangeFetch, type RangeState } from "../../services/range";
 import {
   changeQuerySignal,
   listCatalogGroupingOptions,
   METRIC_AGGREGATION_OPTIONS,
-  type QuerySignal,
   SIGNAL_OPTIONS,
   SPAN_MEASURE_OPTIONS,
 } from "../widget";
-
-const FILTER_PLACEHOLDERS: Record<QuerySignal, string> = {
-  spans: "kind = server AND service = api",
-  logs: "level >= warn",
-  metrics: "state = used",
-};
 
 interface WidgetEditorQueryProps {
   readonly grouped: GroupedQuery;
@@ -137,6 +130,8 @@ export default function WidgetEditorQuery(props: WidgetEditorQueryProps) {
           label="Filter"
           value={draftFilter()}
           highlight={highlightQuery}
+          findExpressions={findExpressions}
+          removeExpression={removeExpression}
           complete={(text, cursorInChars, abort) => {
             const metricName = metricQuery()?.name;
             return api
@@ -156,7 +151,6 @@ export default function WidgetEditorQuery(props: WidgetEditorQueryProps) {
           help={() => Promise.resolve(undefined)}
           onInput={setDraftFilter}
           onSubmit={commitFilter}
-          placeholder={FILTER_PLACEHOLDERS[query().signal]}
         />
       </div>
       <Show when={spanQuery() ?? metricQuery() ?? props.groupable}>

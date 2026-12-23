@@ -57,13 +57,7 @@ export default function MetricsPage() {
 
   return (
     <div class="flex min-h-0 flex-1 flex-col">
-      <QueryBar
-        list={list}
-        signal="metrics"
-        placeholder='name ~ "memory" AND service = "api" AND system.memory.state = "used"'
-        views={VIEWS}
-        ref={(el) => (queryInput = el)}
-      >
+      <QueryBar list={list} signal="metrics" views={VIEWS} ref={(el) => (queryInput = el)}>
         <Show when={list.shownResult()}>
           {(result) => (
             <>

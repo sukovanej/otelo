@@ -18,6 +18,21 @@ export function moveListIndex(index: number, step: number, count: number): numbe
   return count <= 0 ? 0 : (((index + step) % count) + count) % count;
 }
 
+export function isShortcut(keyPress: KeyPress, letter: string): boolean {
+  const holdsModifier = isApplePlatform()
+    ? keyPress.metaKey && !keyPress.ctrlKey
+    : keyPress.ctrlKey && !keyPress.metaKey;
+  return holdsModifier && !keyPress.altKey && keyPress.key.toLowerCase() === letter;
+}
+
+// Cmd+Y opens the history of the browser on a Mac.
+export function isRedoShortcut(keyPress: KeyPress): boolean {
+  return (
+    (keyPress.shiftKey && isShortcut(keyPress, "z")) ||
+    (!isApplePlatform() && isShortcut(keyPress, "y"))
+  );
+}
+
 function isCtrlLetter(keyPress: KeyPress, letter: string): boolean {
   return (
     keyPress.ctrlKey &&
@@ -26,4 +41,8 @@ function isCtrlLetter(keyPress: KeyPress, letter: string): boolean {
     !keyPress.shiftKey &&
     keyPress.key.toLowerCase() === letter
   );
+}
+
+function isApplePlatform(): boolean {
+  return /Mac|iPhone|iPad/.test(navigator.platform);
 }
