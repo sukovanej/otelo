@@ -6,17 +6,17 @@ import { expectNoReactivityMistakes, mountView } from "@otelo/testing";
 
 import { type TimeFrame, VolumeChart } from "../src";
 
-interface FrameCase {
-  readonly name: string;
-  readonly startMs: number;
-  readonly endMs: number;
-}
-
 const FRAMES: ReadonlyArray<FrameCase> = [
   { name: "ends just after a step starts", startMs: 100, endMs: 5_100 },
   { name: "starts just before a step ends", startMs: 900, endMs: 5_900 },
   { name: "ends a sliver into a step", startMs: 1, endMs: 5_001 },
 ];
+
+interface FrameCase {
+  readonly name: string;
+  readonly startMs: number;
+  readonly endMs: number;
+}
 
 test.each(FRAMES)("every bar stays inside the plot when the range $name", async (frameCase) => {
   const frame: TimeFrame = {

@@ -167,8 +167,8 @@ export default function TimeChart(props: TimeChartProps) {
       Math.min(MAX_BAR_WIDTH_PX, bucket.width - Math.min(BAR_GAP_PX, bucket.width / 3)),
     );
     const centeredLeft = bucket.left + (bucket.width - width) / 2;
-    const lastLeft = PLOT_LEFT_PX + plotWidth() - width;
-    return { left: Math.min(lastLeft, Math.max(PLOT_LEFT_PX, centeredLeft)), width };
+    const rightmostBarLeft = PLOT_LEFT_PX + plotWidth() - width;
+    return { left: Math.min(rightmostBarLeft, Math.max(PLOT_LEFT_PX, centeredLeft)), width };
   };
 
   const barPaths = createMemo<BarPath[]>(
