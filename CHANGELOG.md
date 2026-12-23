@@ -30,6 +30,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Releases and canary builds no longer cover macOS on Intel. The installer and `otelo update` find no build there. macOS on Apple silicon keeps its build.
 
+### Fixed
+
+- The first and last bars of a chart stay inside it when the range starts or ends partway through a step. They used to run past the right edge or over the numbers on the left. A bar of a partial step is now as wide as the part in the range allows.
+
 ## [0.0.9](https://github.com/sukovanej/otelo/compare/v0.0.8...v0.0.9) - 2026-12-21
 
 ### Added

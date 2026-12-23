@@ -17,6 +17,7 @@ const PLOT_RIGHT_MARGIN_PX = 4;
 const PLOT_TOP_PX = 8;
 const BAR_GAP_PX = 2;
 const BAR_CORNER_RADIUS_PX = 3;
+const MIN_BAR_WIDTH_PX = 1;
 const MAX_BAR_WIDTH_PX = 24;
 const MIN_ROUNDED_BAR_WIDTH_PX = 6;
 const LONE_VALUE_DASH_WIDTH_PX = 6;
@@ -25,6 +26,11 @@ const MIN_ZOOM_DRAG_PX = 4;
 interface ColoredSeries extends TimeSeries {
   readonly cssColor: string;
   readonly index: number;
+}
+
+interface HorizontalSpan {
+  readonly left: number;
+  readonly width: number;
 }
 
 interface BarPath {
@@ -96,8 +102,16 @@ export default function TimeChart(props: TimeChartProps) {
     PLOT_LEFT_PX + ((timeMs - frame().startMs) / frameLengthMs()) * plotWidth();
   const xToTimeMs = (x: number) =>
     frame().startMs + ((x - PLOT_LEFT_PX) / plotWidth()) * frameLengthMs();
-  const bucketCenterX = (bucketIndex: number) =>
-    timeToX((frame().bucketStartsMs[bucketIndex] ?? frame().startMs) + frame().stepMs / 2);
+  const measureVisibleBucket = (bucketIndex: number): HorizontalSpan => {
+    const { bucketStartsMs, stepMs, startMs, endMs } = frame();
+    const bucketStartMs = bucketStartsMs[bucketIndex] ?? startMs;
+    const left = timeToX(Math.max(startMs, bucketStartMs));
+    return { left, width: timeToX(Math.min(endMs, bucketStartMs + stepMs)) - left };
+  };
+  const bucketCenterX = (bucketIndex: number) => {
+    const bucket = measureVisibleBucket(bucketIndex);
+    return bucket.left + bucket.width / 2;
+  };
 
   const coloredSeries = createMemo<ColoredSeries[]>(() =>
     props.series.map((series, index) => ({
@@ -146,21 +160,23 @@ export default function TimeChart(props: TimeChartProps) {
     { equals: haveSameItems },
   );
 
-  const barWidth = createMemo(() => {
-    const bucketWidth = (frame().stepMs / frameLengthMs()) * plotWidth();
-    return Math.max(
-      1,
-      Math.min(MAX_BAR_WIDTH_PX, bucketWidth - Math.min(BAR_GAP_PX, bucketWidth / 3)),
+  const measureBar = (bucketIndex: number): HorizontalSpan => {
+    const bucket = measureVisibleBucket(bucketIndex);
+    const width = Math.max(
+      MIN_BAR_WIDTH_PX,
+      Math.min(MAX_BAR_WIDTH_PX, bucket.width - Math.min(BAR_GAP_PX, bucket.width / 3)),
     );
-  });
+    const centeredLeft = bucket.left + (bucket.width - width) / 2;
+    const lastLeft = PLOT_LEFT_PX + plotWidth() - width;
+    return { left: Math.min(lastLeft, Math.max(PLOT_LEFT_PX, centeredLeft)), width };
+  };
 
   const barPaths = createMemo<BarPath[]>(
     () =>
       props.kind !== "bar"
         ? []
         : frame().bucketStartsMs.flatMap((_, bucketIndex) => {
-            const width = barWidth();
-            const left = bucketCenterX(bucketIndex) - width / 2;
+            const { left, width } = measureBar(bucketIndex);
             let stackedValue = 0;
             const stack = shownSeries().flatMap((series) => {
               const value = series.values[bucketIndex] ?? 0;
@@ -356,9 +372,9 @@ export default function TimeChart(props: TimeChartProps) {
 
             <Show when={hoveredBucketIndex() !== undefined && props.kind === "bar"}>
               <rect
-                x={bucketCenterX(hoveredBucketIndex() ?? 0) - barWidth() / 2 - 3}
+                x={measureBar(hoveredBucketIndex() ?? 0).left - 3}
                 y={PLOT_TOP_PX}
-                width={barWidth() + 6}
+                width={measureBar(hoveredBucketIndex() ?? 0).width + 6}
                 height={plotHeight()}
                 rx="3"
                 fill="var(--color-hover)"
