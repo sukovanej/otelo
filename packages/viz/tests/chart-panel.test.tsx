@@ -46,6 +46,40 @@ test("a reload with the same series keeps the legend and the table it drew", asy
   expectNoReactivityMistakes(artifact);
 });
 
+test("a line stays inside the plot when the range starts and ends partway through a step", async () => {
+  const frame: TimeFrame = { ...FRAME, startMs: 50_000, endMs: 125_000 };
+  const chart = page.getByRole("group", { name: /^Latency/ });
+
+  const { artifact } = await captureArtifact(async () => {
+    mountView(() => (
+      <ChartPanel
+        title="Latency"
+        description=""
+        frame={frame}
+        series={readLatencySeries()}
+        kind="line"
+        unit="duration"
+        loading={false}
+        onZoom={() => {}}
+      />
+    ));
+    await expect.poll(() => chart.element().querySelectorAll("path").length).toBe(2);
+
+    const gridLines = readBoxes(chart.element(), "line");
+    const lines = readBoxes(chart.element(), "path");
+    const plotLeft = Math.min(...gridLines.map((gridLine) => gridLine.left));
+    const plotRight = Math.max(...gridLines.map((gridLine) => gridLine.right));
+    expect(Math.min(...lines.map((line) => line.left))).toBeGreaterThanOrEqual(plotLeft);
+    expect(Math.max(...lines.map((line) => line.right))).toBeLessThanOrEqual(plotRight);
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
+function readBoxes(chart: Element, selector: string): ReadonlyArray<DOMRect> {
+  return [...chart.querySelectorAll(selector)].map((element) => element.getBoundingClientRect());
+}
+
 function readLatencySeries(): ReadonlyArray<TimeSeries> {
   return [
     { label: "p50", values: [12e6, 14e6, 11e6] },
