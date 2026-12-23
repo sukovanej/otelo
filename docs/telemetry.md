@@ -386,13 +386,13 @@ Every list takes one query, parsed by the `otelo-query` crate. The daemon spec i
 
 ```text
 http.route = "/matches" OR (user.id = 7 AND http.response.status_code = 200)
-level >= warn body ~ "payment failed"
+level >= warn AND body ~ "payment failed"
 root = true AND duration > 500ms AND NOT resource.host.name = "droplet"
 ```
 
 - A name is a built-in field of the signal, `resource.<key>` for a resource attribute, `attr.<key>` for an attribute named like a built-in field, or else a record attribute. A key with other characters goes in backticks.
 - Built-in fields. Logs: `service`, `level`, `body`, `trace_id`, `span_id`. Spans: `service`, `name`, `kind`, `status`, `error`, `duration`, `root`, `trace_id`, `span_id`. Metrics: `name`, `service`, `kind`, `unit`, and the attributes of the series.
-- Operators: `= != < <= > >=`, `in (…)`, `~` (words in a log body through FTS5, a substring elsewhere), `has(key)`, `AND`, `OR`, `NOT`, and parentheses. Terms next to each other join with `AND`.
+- Operators: `= != < <= > >=`, `in (…)`, `~` (words in a log body through FTS5, a substring elsewhere), `has(key)`, `AND`, `OR`, `NOT`, and parentheses. Two terms need an `AND` or an `OR` between them, and a query without one is an error that names the column of the second term.
 - A number also matches the same number sent as a string. `!=` and `NOT` keep the records that lack the attribute.
 
 ## Catalog and completion
