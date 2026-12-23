@@ -33,7 +33,7 @@ The Rust workspace in `crates/` has one crate per part, and the `otelo` binary p
 | `otelo-query` | the query language: its parser and its completion |
 | `otelo-indexed-storage` | the storage interface: the model of the records, what the queries return, the meters of the pipeline from the receiver to the index, and the `Storage` and `RangeQueries` traits |
 | `otelo-indexed-storage-sqlite` | the SQLite backend: the telemetry file, its storage version and lock, the indexer that builds it from the journal, its rollups and retention, and the queries |
-| `otelo-state` | the state file, `state.sqlite`: the indexed attributes, the hash of the password, and the dashboards |
+| `otelo-state` | the state file, `state.sqlite`: the indexed attributes and the dashboards |
 | `otelo-journal` | the journal of OTLP requests: its frames, its segments, their compression, and the retention ([[../tasks/00023-journal-the-otlp-that-otelo-rece.md]]) |
 | `otelo-otlp` | the OTLP receiver over HTTP and gRPC |
 | `otelo-host` | the host collector: the readers of the machine, of its services, and of otelo itself, and the mapping from what they read to metric points |
@@ -47,13 +47,13 @@ A journal and an index ([[../tasks/00021-rebuild-the-index-from-a-journal.md]]).
 - The journal keeps the OTLP export requests as protobuf, in hourly segments per signal, compressed with zstd once the hour ends. It is the only telemetry that has to outlive a change of the storage, and it keeps 30 days by default. The receiver answers a request once its frame is synced, so a request otelo accepted survives a crash ([[../tasks/00023-journal-the-otlp-that-otelo-rece.md]]). [[./telemetry.md]] has the format.
 - The index is one SQLite file, `telemetry.sqlite`, that an indexer builds from the journal: FTS5 for log search, spans indexed by `trace_id`, the attributes of logs and spans kept by how often their values repeat ([[../tasks/00030-store-the-attributes-of-logs-and.md]]), metrics in a `metric_series` table and a narrow `metric_points` table, and their 1-minute and 1-hour summaries ([[../tasks/00008-roll-up-metrics-to-1-minute-and-1.md]]). Each signal has its own retention, 7 days by default. Retention deletes rows in small transactions, and an incremental vacuum gives the pages back after a retention was lowered ([[../tasks/00022-keep-the-index-in-one-sqlite-fil.md]]).
 - The index carries a storage version. After a change of the storage, the daemon deletes an index of another version and builds it again from the journal while the receiver keeps journaling. `otelo reindex` does the same with the daemon stopped.
-- One state file, `state.sqlite`, for the indexed attributes, the hash of the password, and the dashboards, and later the users and tokens. A journal cannot rebuild it.
+- One state file, `state.sqlite`, for the indexed attributes and the dashboards, and later the users and tokens. A journal cannot rebuild it.
 
 ## UI and CLI auth
 
-First a static password ([[../tasks/00025-log-in-with-a-static-password.md]]): `otelo init` generates 128 random bits, prints them once, and stores their SHA-256 in the state file. `otelo serve` does not start without one. Every path under `/api` but the login and the logout needs the password: the UI sends it as the cookie `otelo_password`, which `POST /api/login` sets, and the CLI sends it as `Authorization: Bearer`. There are no sessions; `otelo init --new-password` replaces the password. Then passkeys for the UI, and scoped tokens for the CLI and agents ([[../tasks/00013-authenticate-with-passkeys-and-s.md]]). The daemon listens on `127.0.0.1`, and Caddy puts it on a hostname with HTTPS.
+First a static secret ([[../tasks/00025-log-in-with-a-static-password.md]]): `otelo serve` reads it from `OTELO_SECRET`, and does not start without one. The operator generates it, for example with `openssl rand -hex 32`. otelo keeps its SHA-256 in memory and writes it nowhere. The UI keeps the secret in a cookie, so `otelo serve` refuses one with a character a cookie cannot hold. Every path under `/api` but the login and the logout needs the secret: the UI sends it as the cookie `otelo_secret`, which `POST /api/login` sets, and the CLI sends it as `Authorization: Bearer`. There are no sessions; a restart with another `OTELO_SECRET` replaces the secret. Then passkeys for the UI, and scoped tokens for the CLI and agents ([[../tasks/00013-authenticate-with-passkeys-and-s.md]]). The daemon listens on `127.0.0.1`, and Caddy puts it on a hostname with HTTPS.
 
-The CLI queries the daemon of `--daemon`, which takes an address or the name of a remote. `otelo remote add mudro https://otelo.mudro.cz` keeps the name in `~/.config/otelo/remote.json`, which holds names and addresses only, so `otelo logs --daemon mudro` reads the droplet from a laptop. `otelo login` stores the password of a daemon in the keyring of the OS, the macOS Keychain or the Secret Service on Linux, under the service `otelo` and the address of the daemon. The CLI sends the password the keyring keeps for the address, and `OTELO_PASSWORD` where the keyring is unavailable, as on a server or in CI, or has no password for it.
+The CLI queries the daemon of `--daemon`, which takes an address or the name of a remote. `otelo remote add mudro https://otelo.mudro.cz` keeps the name in `~/.config/otelo/remote.json`, which holds names and addresses only, so `otelo logs --daemon mudro` reads the droplet from a laptop. `otelo login` stores the secret of a daemon in the keyring of the OS, the macOS Keychain or the Secret Service on Linux, under the service `otelo` and the address of the daemon. The CLI sends the secret the keyring keeps for the address, and `OTELO_SECRET` where the keyring is unavailable, as on a server or in CI, or has no secret for it.
 
 ## What otelo replaces in conquer
 
@@ -83,7 +83,7 @@ A tool that does these could send its events to otelo over OTLP, so otelo shows 
 2. Host metrics ([[../tasks/00007-collect-host-and-service-metrics.md]]) and metric rollups ([[../tasks/00008-roll-up-metrics-to-1-minute-and-1.md]]). Done.
 3. The journal and the index built from it ([[../tasks/00021-rebuild-the-index-from-a-journal.md]]).
 4. Send mudro's traces to a local otelo, and measure the journal and the index ([[../tasks/00012-send-mudro-s-traces-to-a-local-s.md]]).
-5. A static password ([[../tasks/00025-log-in-with-a-static-password.md]]), then run otelo on the droplet and turn off Better Stack.
+5. A static secret ([[../tasks/00025-log-in-with-a-static-password.md]]), then run otelo on the droplet and turn off Better Stack.
 6. Passkeys and scoped tokens ([[../tasks/00013-authenticate-with-passkeys-and-s.md]]).
 7. `otelo guide` ([[../tasks/00011-print-a-debugging-guide-with-sin.md]]).
 
