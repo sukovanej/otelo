@@ -16,7 +16,10 @@ use super::compile::{QueryContext, TableAliases, compile_query};
 use super::stored_attributes::StoredAttributes;
 use super::{WhereClause, row_limit_with_one_more, timestamp_from_nanos, truncate_to_limit};
 use crate::Reader;
-use crate::rollup::{SummaryTable, convert_to_summary_kind, read_summary, summary_columns_of};
+use crate::rollup::{
+    HOUR_NS, MINUTE_NS, SummaryTable, convert_to_summary_kind, read_summarized_until, read_summary,
+    summary_columns_of,
+};
 use crate::series::MetricSeriesId;
 
 // A counter and a cumulative histogram count from the point before. The apps export every
@@ -67,6 +70,12 @@ impl SeriesDescription {
             summaries_by_step,
         })
     }
+}
+
+struct SummaryPart {
+    table: SummaryTable,
+    since: i64,
+    until: i64,
 }
 
 fn group_summarized_series(
@@ -128,41 +137,88 @@ fn ensure_metrics_query(query: &Query) -> anyhow::Result<()> {
     Ok(())
 }
 
-// A summary covers a whole minute or hour, so the one the range starts in is part of it.
-const fn start_of_first_summary(reader: &Reader, table: SummaryTable) -> i64 {
-    reader.range().start_at().div_euclid(table.step_ns()) * table.step_ns()
-}
-
 const fn round_step_up_to_whole_summaries(step_ns: i64, table: SummaryTable) -> i64 {
     (step_ns + table.step_ns() - 1).div_euclid(table.step_ns()) * table.step_ns()
 }
 
-pub(super) fn where_series_have_points_in_range(
+// An hour that the range cuts, or that is not summarized yet, comes from its minutes. The parts
+// are in the order of time.
+fn split_range_into_summary_parts(
     reader: &Reader,
-    resolution: Resolution,
-) -> WhereClause {
-    let summary_table = SummaryTable::from_resolution(resolution);
-    let (points_table, point_alias, instant_column) = summary_table
-        .map_or(("metric_points", "metric_point", "recorded_at"), |table| {
-            (table.name(), "summary", "start_at")
-        });
+    table: SummaryTable,
+) -> anyhow::Result<Vec<SummaryPart>> {
+    let range = reader.range();
+    let first_minute_at = range.start_at().div_euclid(MINUTE_NS) * MINUTE_NS;
+    let minutes = |since, until| SummaryPart {
+        table: SummaryTable::Minute,
+        since,
+        until,
+    };
+    let hours_summarized_until = match table {
+        SummaryTable::Minute => None,
+        SummaryTable::Hour => read_summarized_until(reader.connection(), SummaryTable::Hour)?,
+    };
+    let first_hour_at = -(-first_minute_at).div_euclid(HOUR_NS) * HOUR_NS;
+    let end_hour_at = hours_summarized_until.map_or(first_hour_at, |summarized_until| {
+        summarized_until.min(range.end_at().div_euclid(HOUR_NS) * HOUR_NS)
+    });
+    if first_hour_at >= end_hour_at {
+        return Ok(vec![minutes(first_minute_at, range.end_at())]);
+    }
+    let parts = [
+        minutes(first_minute_at, first_hour_at),
+        SummaryPart {
+            table: SummaryTable::Hour,
+            since: first_hour_at,
+            until: end_hour_at,
+        },
+        minutes(end_hour_at, range.end_at()),
+    ];
+    Ok(parts
+        .into_iter()
+        .filter(|part| part.since < part.until)
+        .collect())
+}
+
+pub(super) fn where_series_have_raw_points_in_range(reader: &Reader) -> WhereClause {
     let mut where_clause = WhereClause::new();
-    where_clause.push_condition(format!(
+    where_clause.push_condition(
         "EXISTS (SELECT 1
-                 FROM {points_table} {point_alias}
-                 WHERE {point_alias}.metric_series_id = metric_series.id
-                   AND {point_alias}.{instant_column} >= :since
-                   AND {point_alias}.{instant_column} < :until)"
-    ));
-    where_clause.push_param(
-        ":since",
-        summary_table.map_or_else(
-            || reader.range().start_at(),
-            |table| start_of_first_summary(reader, table),
-        ),
+                 FROM metric_points metric_point
+                 WHERE metric_point.metric_series_id = metric_series.id
+                   AND metric_point.recorded_at >= :since
+                   AND metric_point.recorded_at < :until)"
+            .to_owned(),
     );
+    where_clause.push_param(":since", reader.range().start_at());
     where_clause.push_param(":until", reader.range().end_at());
     where_clause
+}
+
+fn where_series_have_summaries_in_range(
+    reader: &Reader,
+    table: SummaryTable,
+) -> anyhow::Result<WhereClause> {
+    let mut where_clause = WhereClause::new();
+    let mut conditions_of_parts = Vec::new();
+    for (index, part) in split_range_into_summary_parts(reader, table)?
+        .iter()
+        .enumerate()
+    {
+        let (since_param, until_param) = (format!(":since_{index}"), format!(":until_{index}"));
+        conditions_of_parts.push(format!(
+            "EXISTS (SELECT 1
+                     FROM {} summary
+                     WHERE summary.metric_series_id = metric_series.id
+                       AND summary.start_at >= {since_param}
+                       AND summary.start_at < {until_param})",
+            part.table.name()
+        ));
+        where_clause.push_param(&since_param, part.since);
+        where_clause.push_param(&until_param, part.until);
+    }
+    where_clause.push_condition(conditions_of_parts.join(" OR "));
+    Ok(where_clause)
 }
 
 pub(super) fn list_metrics(
@@ -173,7 +229,13 @@ pub(super) fn list_metrics(
 ) -> anyhow::Result<MetricList> {
     ensure_metrics_query(query)?;
     let summary_table = SummaryTable::from_resolution(resolution);
-    let mut where_clause = where_series_have_points_in_range(reader, resolution);
+    // The parts of the range come from the progress of the rollup, so the summaries read after it
+    // have to be of the same moment.
+    let _snapshot = reader.connection().unchecked_transaction()?;
+    let mut where_clause = summary_table.map_or_else(
+        || Ok(where_series_have_raw_points_in_range(reader)),
+        |table| where_series_have_summaries_in_range(reader, table),
+    )?;
     compile_query(
         query,
         &QueryContext {
@@ -325,6 +387,8 @@ fn read_buckets_of_raw_points(
     ))
 }
 
+type SummariesBySeries = BTreeMap<MetricSeriesId, (SeriesDescription, BTreeMap<i64, StepSummary>)>;
+
 fn read_buckets_of_summaries(
     reader: &Reader,
     filter: &MetricFilter,
@@ -332,17 +396,41 @@ fn read_buckets_of_summaries(
     limit: usize,
 ) -> anyhow::Result<MetricSeries> {
     let step_ns = round_step_up_to_whole_summaries(filter.step_ns, table);
+    // The indexer may summarize an hour between two reads of the parts.
+    let _snapshot = reader.connection().unchecked_transaction()?;
+    let mut summaries_by_series = SummariesBySeries::new();
+    let mut has_more_series_than_read = false;
+    for part in split_range_into_summary_parts(reader, table)? {
+        has_more_series_than_read |=
+            add_summaries_of_part(reader, filter, &part, step_ns, &mut summaries_by_series)?;
+    }
+    let series = summaries_by_series
+        .into_values()
+        .map(|(description, summaries_by_step)| {
+            description.into_summarized_series(summaries_by_step)
+        })
+        .collect::<anyhow::Result<_>>()?;
+    Ok(group_summarized_series(
+        reader.range(),
+        filter,
+        step_ns,
+        filter.resolution,
+        series,
+        has_more_series_than_read,
+        limit,
+    ))
+}
+
+fn add_summaries_of_part(
+    reader: &Reader,
+    filter: &MetricFilter,
+    part: &SummaryPart,
+    step_ns: i64,
+    summaries_by_series: &mut SummariesBySeries,
+) -> anyhow::Result<bool> {
     let mut where_clause = WhereClause::new();
-    where_clause.push_condition_with_param(
-        "summary.start_at >= :since",
-        ":since",
-        start_of_first_summary(reader, table),
-    );
-    where_clause.push_condition_with_param(
-        "summary.start_at < :until",
-        ":until",
-        reader.range().end_at(),
-    );
+    where_clause.push_condition_with_param("summary.start_at >= :since", ":since", part.since);
+    where_clause.push_condition_with_param("summary.start_at < :until", ":until", part.until);
     where_clause.push_condition_with_param(
         "metric_series.name = :name",
         ":name",
@@ -368,13 +456,9 @@ fn read_buckets_of_summaries(
          WHERE {}
          ORDER BY summary.start_at",
         summary_columns_of("summary"),
-        table.name(),
+        part.table.name(),
         where_clause.sql()
     );
-    let mut summaries_by_series: BTreeMap<
-        MetricSeriesId,
-        (SeriesDescription, BTreeMap<i64, StepSummary>),
-    > = BTreeMap::new();
     let mut has_more_series_than_read = false;
     reader.scan_rows(&sql, &where_clause, |row| {
         let summary_start_at: i64 = row.get(7)?;
@@ -400,19 +484,5 @@ fn read_buckets_of_summaries(
         }
         Ok(ControlFlow::Continue(()))
     })?;
-    let series = summaries_by_series
-        .into_values()
-        .map(|(description, summaries_by_step)| {
-            description.into_summarized_series(summaries_by_step)
-        })
-        .collect::<anyhow::Result<_>>()?;
-    Ok(group_summarized_series(
-        reader.range(),
-        filter,
-        step_ns,
-        filter.resolution,
-        series,
-        has_more_series_than_read,
-        limit,
-    ))
+    Ok(has_more_series_than_read)
 }

@@ -350,11 +350,12 @@ fn an_hour_adds_up_its_minutes() {
     write_metrics(directory.path(), metrics_of_each_kind());
     // The hour is due once the minutes of all of it are rolled up.
     roll_up_all_due(directory.path(), ten_tomorrow() + 30 * MINUTE);
-    assert!(
-        read_metric_series(directory.path(), "queue.lag", Resolution::Hour, HOUR)
-            .groups
-            .is_empty()
+    assert_eq!(
+        query_summary_rows(directory.path(), "metric_hour_summaries"),
+        Vec::<String>::new()
     );
+    let unsummarized_hour = read_buckets(directory.path(), "queue.lag", Resolution::Hour);
+    assert_eq!(levels(&unsummarized_hour), [(3, 1.0, 5.0, 3.0, 3.0)]);
     roll_up_all_due(directory.path(), ten_tomorrow() + HOUR + 5 * MINUTE);
 
     let queue_lag = read_buckets(directory.path(), "queue.lag", Resolution::Hour);
@@ -370,6 +371,146 @@ fn an_hour_adds_up_its_minutes() {
         MetricKind::Histogram(Temporality::Delta)
     );
     assert_eq!(hour_series.resolution, Resolution::Hour);
+}
+
+fn metrics_over_three_hours() -> Vec<Metric> {
+    let queue_depth = |queue: &str, points: &[(i64, f64)]| Metric {
+        attributes: serde_json::from_value(serde_json::json!({"queue": queue})).unwrap(),
+        ..metric("queue.depth", Points::UpDown(number_points(points)))
+    };
+    let seconds_of_points: [i32; 8] = [5, 1_795, 1_805, 3_500, 3_700, 7_100, 7_300, 9_100];
+    let mut request_count = 0;
+    vec![
+        metric(
+            "queue.lag",
+            Points::Gauge(number_points(
+                &seconds_of_points.map(|second| (second.into(), f64::from(second % 7))),
+            )),
+        ),
+        metric(
+            "emails.sent",
+            Points::Counter(
+                Temporality::Cumulative,
+                number_points(&seconds_of_points.map(|second| (second.into(), f64::from(second)))),
+            ),
+        ),
+        metric(
+            "request.duration",
+            Points::Histogram(
+                Temporality::Cumulative,
+                seconds_of_points
+                    .map(|second| {
+                        request_count += 2;
+                        explicit_point(second.into(), &[request_count, 1], 1.0)
+                    })
+                    .to_vec(),
+            ),
+        ),
+        metric(
+            "bytes.sent",
+            Points::Counter(
+                Temporality::Delta,
+                number_points(
+                    &seconds_of_points.map(|second| (second.into(), f64::from(second % 11))),
+                ),
+            ),
+        ),
+        metric(
+            "query.duration",
+            Points::Histogram(
+                Temporality::Delta,
+                seconds_of_points
+                    .map(|second| exponential_point(second.into(), second % 2, &[1, 2, 3, 4]))
+                    .to_vec(),
+            ),
+        ),
+        queue_depth(
+            "email",
+            &seconds_of_points.map(|second| (second.into(), 4.0)),
+        ),
+        queue_depth("sms", &[(7_300, 1.0), (9_100, 3.0)]),
+    ]
+}
+
+#[test]
+fn hours_and_the_minutes_around_them_add_up_to_the_minutes_of_the_range() {
+    let directory = tempfile::tempdir().unwrap();
+    write_metrics(directory.path(), metrics_over_three_hours());
+    // Two hours are summarized, and the third has only its minutes.
+    roll_up_all_due(directory.path(), ten_tomorrow() + 2 * HOUR + 40 * MINUTE);
+
+    let read_steps = |name: &str, resolution: Resolution, range: TimeRange, step_ns: i64| {
+        let filter = MetricFilter {
+            name: name.into(),
+            query: parse_query("", Signal::Metrics).unwrap(),
+            step_ns,
+            resolution,
+            grouping: Grouping {
+                by: vec!["service".parse().unwrap()],
+                top: None,
+                order: RankOrder::Highest,
+            },
+        };
+        let reader = Reader::open(directory.path(), range).unwrap();
+        let mut metric_series = reader.get_metric_series(&filter, 10).unwrap();
+        assert_eq!(metric_series.groups.len(), 1, "{name}");
+        metric_series.groups.remove(0).buckets
+    };
+    let range_of_minutes = |start_minute: i64, end_minute: i64| {
+        TimeRange::new(
+            ten_tomorrow() + start_minute * MINUTE,
+            ten_tomorrow() + end_minute * MINUTE,
+        )
+        .unwrap()
+    };
+    let newest_hour = read_steps(
+        "queue.lag",
+        Resolution::Hour,
+        range_of_minutes(0, 160),
+        HOUR,
+    );
+    assert_eq!(
+        newest_hour
+            .iter()
+            .map(|step| step.count)
+            .collect::<Vec<_>>(),
+        [4, 2, 2]
+    );
+    let cut_hours = read_steps(
+        "queue.lag",
+        Resolution::Hour,
+        range_of_minutes(30, 90),
+        HOUR,
+    );
+    assert_eq!(
+        cut_hours.iter().map(|step| step.count).collect::<Vec<_>>(),
+        [2, 1]
+    );
+    for range in [
+        range_of_minutes(0, 160),
+        range_of_minutes(30, 160),
+        range_of_minutes(30, 90),
+        range_of_minutes(10, 50),
+        range_of_minutes(0, 120),
+        range_of_minutes(125, 160),
+    ] {
+        for name in [
+            "queue.lag",
+            "emails.sent",
+            "request.duration",
+            "bytes.sent",
+            "query.duration",
+            "queue.depth",
+        ] {
+            for step_ns in [HOUR, 24 * HOUR] {
+                let from_hours = read_steps(name, Resolution::Hour, range, step_ns);
+                let from_minutes = read_steps(name, Resolution::Minute, range, step_ns);
+                assert_eq!(levels(&from_hours), levels(&from_minutes), "{name}");
+                assert_eq!(rates(&from_hours), rates(&from_minutes), "{name}");
+                assert_eq!(counts(&from_hours), counts(&from_minutes), "{name}");
+            }
+        }
+    }
 }
 
 // Without the counters the writer sends about itself when it stops.
@@ -513,5 +654,41 @@ fn lists_the_series_that_have_summaries_in_the_range() {
     assert_eq!(
         list_series_of_hour(ten_tomorrow() + 2 * HOUR, ""),
         Vec::<String>::new()
+    );
+}
+
+#[test]
+fn lists_a_series_that_started_in_the_hour_not_summarized_yet() {
+    let directory = tempfile::tempdir().unwrap();
+    write_metrics(
+        directory.path(),
+        vec![
+            metric("old.lag", Points::Gauge(number_points(&[(5, 1.0)]))),
+            metric("new.lag", Points::Gauge(number_points(&[(3_700, 1.0)]))),
+        ],
+    );
+    roll_up_all_due(directory.path(), ten_tomorrow() + HOUR + 10 * MINUTE);
+    let list_names = |start_at: i64, end_at: i64| {
+        let reader =
+            Reader::open(directory.path(), TimeRange::new(start_at, end_at).unwrap()).unwrap();
+        let query = parse_query("", Signal::Metrics).unwrap();
+        let metric_list = reader.list_metrics(&query, Resolution::Hour, 10).unwrap();
+        metric_list
+            .series
+            .into_iter()
+            .map(|series| series.name)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        list_names(ten_tomorrow(), ten_tomorrow() + 2 * HOUR),
+        ["new.lag", "old.lag"]
+    );
+    assert_eq!(
+        list_names(ten_tomorrow() + 10 * MINUTE, ten_tomorrow() + 2 * HOUR),
+        ["new.lag"]
+    );
+    assert_eq!(
+        list_names(ten_tomorrow(), ten_tomorrow() + HOUR),
+        ["old.lag"]
     );
 }

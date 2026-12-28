@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::ops::ControlFlow;
 
-use otelo_indexed_storage::query::Resolution;
 use otelo_query::{
     BuiltinField, Expression, Field, FieldValues, KeyInfo, Query, Signal, ValueInfo, ValueType,
 };
@@ -12,7 +11,7 @@ use super::compile::{
     EncodedRecordAliases, QueryContext, TableAliases, builtin_column, compile_query,
 };
 use super::logs::compile_log_query;
-use super::metrics::{SERIES_TABLE_ALIASES, where_series_have_points_in_range};
+use super::metrics::{SERIES_TABLE_ALIASES, where_series_have_raw_points_in_range};
 use super::stored_attributes::StoredAttributes;
 use super::traces::compile_span_query;
 use super::{LOG_ALIASES, SPAN_ALIASES, WhereClause, row_limit_with_one_more};
@@ -243,7 +242,7 @@ fn compile_context(
         Signal::Logs => compile_log_query(reader, &query)?.0,
         Signal::Spans => compile_span_query(reader, &query)?.0,
         Signal::Metrics => {
-            let mut where_clause = where_series_have_points_in_range(reader, Resolution::Raw);
+            let mut where_clause = where_series_have_raw_points_in_range(reader);
             compile_query(
                 &query,
                 &QueryContext {

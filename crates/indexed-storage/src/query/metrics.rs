@@ -68,6 +68,7 @@ pub struct SeriesInfo {
 // A longer range would read more raw points than a chart has pixels.
 const MAX_RAW_RANGE_NS: i64 = 6 * 3600 * NANOS_PER_SECOND;
 const MAX_MINUTE_RANGE_NS: i64 = 14 * 86_400 * NANOS_PER_SECOND;
+const HOUR_NS: i64 = 3600 * NANOS_PER_SECOND;
 
 /// Which points a metric query reads.
 ///
@@ -92,6 +93,15 @@ impl Resolution {
             Self::Minute
         } else {
             Self::Hour
+        }
+    }
+
+    // A step of whole hours adds up to the same from the hours as from their minutes.
+    #[must_use]
+    pub const fn choose_for_steps_of_range(range: TimeRange, step_ns: i64) -> Self {
+        match Self::choose_for_range_length(range) {
+            Self::Minute if step_ns % HOUR_NS == 0 => Self::Hour,
+            resolution => resolution,
         }
     }
 

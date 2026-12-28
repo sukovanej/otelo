@@ -65,8 +65,8 @@ pub struct MetricArgs {
     step: Option<String>,
 
     /// The points to read: raw, or their summaries by the minute (1m) or by
-    /// the hour (1h) [default: the finest that are kept for the range and are
-    /// not too many]
+    /// the hour (1h) [default: raw up to 6 hours, then 1h when the step is a
+    /// whole number of hours or the range is over 14 days, or else 1m]
     #[arg(long)]
     resolution: Option<Resolution>,
 

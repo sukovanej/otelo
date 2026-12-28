@@ -5,7 +5,7 @@ use otelo_indexed_storage::query::Resolution;
 use otelo_indexed_storage::{
     Change, Increase, Level, MetricKind, SeriesSteps, StepSummary, Temporality, TimeRange,
 };
-use rusqlite::{OptionalExtension, Row, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use crate::progress::Progress;
 use crate::query::{BASELINE_LOOKBACK_NS, metric_kind_from_stored_names, read_series_point};
@@ -75,14 +75,15 @@ impl TelemetryFile {
         };
 
         let hours_due_until = minutes_summarized_until.div_euclid(HOUR_NS) * HOUR_NS;
-        let hours_summarized_until = match self.read_summarized_until(SummaryTable::Hour)? {
-            Some(summarized_until) => summarized_until,
-            None => self
-                .read_start_of_first_minute()?
-                .map_or(hours_due_until, |first_minute_start_at| {
-                    first_minute_start_at.div_euclid(HOUR_NS) * HOUR_NS
-                }),
-        };
+        let hours_summarized_until =
+            match read_summarized_until(self.connection(), SummaryTable::Hour)? {
+                Some(summarized_until) => summarized_until,
+                None => self
+                    .read_start_of_first_minute()?
+                    .map_or(hours_due_until, |first_minute_start_at| {
+                        first_minute_start_at.div_euclid(HOUR_NS) * HOUR_NS
+                    }),
+            };
         let hours_summarized_until = if hours_summarized_until < hours_due_until {
             self.summarize_hour(hours_summarized_until)?;
             hours_summarized_until + HOUR_NS
@@ -101,7 +102,8 @@ impl TelemetryFile {
     }
 
     fn read_minutes_summarized_until(&self, oldest_point_at: i64) -> anyhow::Result<Option<i64>> {
-        let summarized_until = match self.read_summarized_until(SummaryTable::Minute)? {
+        let summarized_until = match read_summarized_until(self.connection(), SummaryTable::Minute)?
+        {
             Some(summarized_until) => Some(summarized_until),
             None => self
                 .connection()
@@ -113,16 +115,6 @@ impl TelemetryFile {
         // A daemon that was down for longer than the points are kept starts again at the oldest
         // of them.
         Ok(summarized_until.map(|summarized_until| summarized_until.max(oldest_point_at)))
-    }
-
-    fn read_summarized_until(&self, table: SummaryTable) -> anyhow::Result<Option<i64>> {
-        Ok(self
-            .connection()
-            .prepare_cached(
-                "SELECT summarized_until FROM metric_summary_progress WHERE summary_table = ?1",
-            )?
-            .query_row([table.name()], |row| row.get(0))
-            .optional()?)
     }
 
     fn read_start_of_first_minute(&self) -> anyhow::Result<Option<i64>> {
@@ -237,6 +229,18 @@ pub const fn convert_to_summary_kind(kind: MetricKind) -> MetricKind {
         MetricKind::Counter(_) => MetricKind::Counter(Temporality::Delta),
         MetricKind::Histogram(_) => MetricKind::Histogram(Temporality::Delta),
     }
+}
+
+pub fn read_summarized_until(
+    connection: &Connection,
+    table: SummaryTable,
+) -> anyhow::Result<Option<i64>> {
+    Ok(connection
+        .prepare_cached(
+            "SELECT summarized_until FROM metric_summary_progress WHERE summary_table = ?1",
+        )?
+        .query_row([table.name()], |row| row.get(0))
+        .optional()?)
 }
 
 fn write_summarized_until(
