@@ -1,13 +1,15 @@
 import {
+  focusManager,
   hashKey,
   type InfiniteData,
   type Query,
   type QueryClient,
+  type QueryKey,
   useInfiniteQuery,
   useQuery,
   useQueryClient,
 } from "@tanstack/solid-query";
-import { type Accessor, createMemo, isPending } from "solid-js";
+import { type Accessor, createMemo, flush, isPending } from "solid-js";
 
 export const LIVE_RELOAD_MS = 5_000;
 
@@ -15,6 +17,8 @@ export interface FetchState<T> {
   readonly data: Accessor<T | undefined>;
   readonly errorMessage: Accessor<string | undefined>;
   readonly loading: Accessor<boolean>;
+  // While true, a read of the data throws the error of the request.
+  readonly failed: Accessor<boolean>;
   readonly updatedAt: Accessor<Date | undefined>;
   readonly reload: () => void;
 }
@@ -34,13 +38,16 @@ interface ReplaceableFetchState<T> extends FetchState<T> {
   readonly replaceData: (data: T) => void;
 }
 
+// A key that changes within the same subject keeps the last answer shown until its own lands,
+// so what else follows the change waits for none of it. Any other change holds its readers.
 export function createFetch<K, T>(
   queryName: string,
   key: Accessor<K>,
   fetcher: (key: K, signal: AbortSignal) => Promise<T>,
   live: Accessor<boolean> = () => false,
+  subject: Accessor<unknown> = key,
 ): ReplaceableFetchState<T> {
-  return createSelectedFetch(queryName, key, fetcher, live, (answer) => answer);
+  return createSelectedFetch(queryName, key, fetcher, live, subject, (answer) => answer);
 }
 
 // The store of a query tracks each value of its answer. A whole answer reaches the store
@@ -51,13 +58,14 @@ export function createWholeFetch<K, T>(
   key: Accessor<K>,
   fetcher: (key: K, signal: AbortSignal) => Promise<T>,
   live: Accessor<boolean> = () => false,
+  subject: Accessor<unknown> = key,
 ): ReplaceableFetchState<T> {
   let carried: { readonly answer: T; readonly carrier: () => T } | undefined;
   const carryWhole = (answer: T) => {
     if (carried?.answer !== answer) carried = { answer, carrier: () => answer };
     return carried.carrier;
   };
-  const fetched = createSelectedFetch(queryName, key, fetcher, live, carryWhole);
+  const fetched = createSelectedFetch(queryName, key, fetcher, live, subject, carryWhole);
   return { ...fetched, data: () => fetched.data()?.() };
 }
 
@@ -67,17 +75,25 @@ export function createPagedFetch<K, T>(
   fetcher: (key: K, after: string | undefined, signal: AbortSignal) => Promise<T>,
   pageJoining: PageJoining<T> | undefined,
   live: Accessor<boolean> = () => false,
+  subject: Accessor<unknown> = key,
 ): PagedFetchState<T> {
   const requestKeyByContent = memoizeKeyByContent(key);
+  const queryClient = useQueryClient();
+  const keeper = createSubjectKeeper(subject, (data: InfiniteData<T, string | undefined>) => data);
   const query = useInfiniteQuery(() => {
     const requestKey = requestKeyByContent();
     const isLive = live();
+    // A refresh reads every loaded page again, so a live list keeps its own single page.
+    const queryKey = [queryName, requestKey, isLive];
+    const { startRequest, selectAnswer, readKeptAnswer } = keeper();
+    if (startRequest(requestKey)) dropUnwatchedAnswer(queryClient, queryKey);
     return {
-      // A refresh reads every loaded page again, so a live list keeps its own single page.
-      queryKey: [queryName, requestKey, isLive],
+      queryKey,
       queryFn: ({ pageParam, signal }) => fetcher(requestKey, pageParam, signal),
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (page: T) => (isLive ? undefined : pageJoining?.readNextCursor(page)),
+      select: selectAnswer,
+      placeholderData: readKeptAnswer,
       refetchInterval: isLive ? LIVE_RELOAD_MS : false,
       refetchOnMount: isOnlyReaderOfKey,
     };
@@ -101,6 +117,7 @@ export function createPagedFetch<K, T>(
     data: joinedPages,
     errorMessage: () => (!answered() || query.isRefetchError ? query.error?.message : undefined),
     loading: () => query.isFetching || isPending(() => query.data),
+    failed: () => query.isLoadingError,
     updatedAt,
     reload: () => void query.refetch(),
     hasNextPage: () => query.hasNextPage,
@@ -132,8 +149,25 @@ export function trimUnwatchedListsToFirstPage(queryClient: QueryClient): void {
   });
 }
 
+// Solid holds every query that starts reloading in the same flush until the slowest answer
+// lands, so each one starts in a flush of its own.
+export function reloadShownQueriesOnFocus(queryClient: QueryClient): void {
+  focusManager.subscribe((isFocused) => {
+    if (!isFocused) return;
+    for (const { queryKey } of queryClient.getQueryCache().findAll({ type: "active" })) {
+      void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+      flush();
+    }
+  });
+}
+
 export function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+// The placeholder of a query may be no bare type parameter, which could stand for a function.
+interface CachedAnswer<T> {
+  readonly answer: T;
 }
 
 function createSelectedFetch<K, T, S>(
@@ -141,16 +175,24 @@ function createSelectedFetch<K, T, S>(
   key: Accessor<K>,
   fetcher: (key: K, signal: AbortSignal) => Promise<T>,
   live: Accessor<boolean>,
+  subject: Accessor<unknown>,
   select: (answer: T) => S,
 ): FetchState<S> & Pick<ReplaceableFetchState<T>, "replaceData"> {
   const queryClient = useQueryClient();
   const requestKeyByContent = memoizeKeyByContent(key);
+  const keeper = createSubjectKeeper(subject, (cached: CachedAnswer<T>) => select(cached.answer));
   const query = useQuery(() => {
     const requestKey = requestKeyByContent();
+    const queryKey = [queryName, requestKey];
+    const { startRequest, selectAnswer, readKeptAnswer } = keeper();
+    if (startRequest(requestKey)) dropUnwatchedAnswer(queryClient, queryKey);
     return {
-      queryKey: [queryName, requestKey],
-      queryFn: ({ signal }) => fetcher(requestKey, signal),
-      select,
+      queryKey,
+      queryFn: async ({ signal }): Promise<CachedAnswer<T>> => ({
+        answer: await fetcher(requestKey, signal),
+      }),
+      select: selectAnswer,
+      placeholderData: readKeptAnswer,
       refetchInterval: live() ? LIVE_RELOAD_MS : false,
       refetchOnMount: isOnlyReaderOfKey,
     };
@@ -163,10 +205,60 @@ function createSelectedFetch<K, T, S>(
     data: () => (answered() ? query.data : undefined),
     errorMessage: () => (!answered() || query.isRefetchError ? query.error?.message : undefined),
     loading: () => query.isFetching || isPending(() => query.data),
+    failed: () => query.isLoadingError,
     updatedAt,
     reload: () => void query.refetch(),
-    replaceData: (data) => queryClient.setQueryData([queryName, requestKeyByContent()], data),
+    replaceData: (data) => {
+      const cached: CachedAnswer<T> = { answer: data };
+      queryClient.setQueryData([queryName, requestKeyByContent()], cached);
+    },
   };
+}
+
+interface AnswerKeeper<T, S> {
+  readonly startRequest: (requestKey: unknown) => boolean;
+  readonly selectAnswer: (answer: T) => S;
+  readonly readKeptAnswer: () => T | undefined;
+}
+
+// Each subject has a keeper of its own, so an answer that lands after the subject changed
+// stays with the subject it answers.
+function createSubjectKeeper<T, S>(
+  subject: Accessor<unknown>,
+  select: (answer: T) => S,
+): Accessor<AnswerKeeper<T, S>> {
+  const subjectByContent = memoizeKeyByContent(subject);
+  return createMemo(() => {
+    subjectByContent();
+    return createAnswerKeeper(select);
+  });
+}
+
+function createAnswerKeeper<T, S>(select: (answer: T) => S): AnswerKeeper<T, S> {
+  let startedKey: unknown;
+  let keptAnswer: T | undefined;
+  return {
+    startRequest: (requestKey) => {
+      const replacesRequest = startedKey !== undefined && startedKey !== requestKey;
+      startedKey = requestKey;
+      return replacesRequest;
+    },
+    selectAnswer: (answer) => {
+      keptAnswer = answer;
+      return select(answer);
+    },
+    readKeptAnswer: () => keptAnswer,
+  };
+}
+
+// Every query that returns to a cached answer reloads in the same flush, and Solid holds them
+// all until the slowest lands. Without the cached answer each one keeps the last it showed.
+function dropUnwatchedAnswer(queryClient: QueryClient, queryKey: QueryKey): void {
+  queryClient.removeQueries({
+    queryKey,
+    exact: true,
+    predicate: (query) => query.getObserversCount() === 0 && query.state.data !== undefined,
+  });
 }
 
 function memoizeKeyByContent<K>(key: Accessor<K>): Accessor<K> {

@@ -5,7 +5,7 @@ import { QueryCache, QueryClient } from "@tanstack/solid-query";
 import { createApi, isUnauthorizedError } from "@otelo/api";
 
 import AppRoot from "./AppRoot";
-import { trimUnwatchedListsToFirstPage } from "./fetch";
+import { reloadShownQueriesOnFocus, trimUnwatchedListsToFirstPage } from "./fetch";
 import { createLoginState } from "./login";
 
 import "@otelo/ui/fonts.css";
@@ -19,9 +19,10 @@ const queryClient = new QueryClient({
       if (isUnauthorizedError(error)) login.askForLogin();
     },
   }),
-  defaultOptions: { queries: { retry: false } },
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
 trimUnwatchedListsToFirstPage(queryClient);
+reloadShownQueriesOnFocus(queryClient);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");

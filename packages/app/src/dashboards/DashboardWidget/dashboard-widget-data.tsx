@@ -38,7 +38,14 @@ export default function DashboardWidgetData(props: DashboardWidgetDataProps) {
   const zoomRangeTo = (startMs: number, endMs: number) =>
     props.range.setRange(new Date(startMs).toISOString(), new Date(endMs).toISOString());
   const drawMessage = (message: JSX.Element) => (
-    <Panel title={title()} actions={props.actions} fill singleLineHeader actionsOnHover>
+    <Panel
+      title={title()}
+      actions={props.actions}
+      fill
+      singleLineHeader
+      actionsOnHover
+      loading={fetched.loading()}
+    >
       <div
         class={[
           WIDGET_BODY_CLASSES,
@@ -83,7 +90,14 @@ export default function DashboardWidgetData(props: DashboardWidgetDataProps) {
         </Match>
         <Match when={readMeasured(fetched.data())}>
           {(measured) => (
-            <Panel title={title()} actions={props.actions} fill singleLineHeader actionsOnHover>
+            <Panel
+              title={title()}
+              actions={props.actions}
+              fill
+              singleLineHeader
+              actionsOnHover
+              loading={fetched.loading()}
+            >
               <div
                 class={[
                   WIDGET_BODY_CLASSES,

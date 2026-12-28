@@ -154,6 +154,36 @@ test("the volume chart stacks the lines by level, and a drag across it narrows t
   expectNoReactivityMistakes(artifact);
 });
 
+test("the volume chart shows its answer to a new range while the lines load", async () => {
+  const logs = createHeldAnswers(SHOWN_LOGS);
+  const counts = createHeldAnswers(toLogCounts({ info: [4] }));
+  const api = createFakeApi({
+    getLogs: (_query, signal) => logs.answer(signal),
+    getLogCounts: (_query, signal) => counts.answer(signal),
+    getServices: () => Promise.resolve(toServices(["api"])),
+  });
+  const volumeTable = page.getByRole("table", { name: "Lines by level in each step" });
+
+  const { artifact } = await captureArtifact(async () => {
+    mountApp(api, "/logs");
+    await expect.element(page.getByText("payment declined")).toBeInTheDocument();
+    await userEvent.click(page.getByRole("button", { name: /^Earlier by/ }));
+    await expect.poll(() => logs.held.length).toBe(1);
+
+    counts.releaseAll(toLogCounts({ warn: [2] }));
+    await expect
+      .element(volumeTable.getByRole("columnheader", { name: "WARN" }))
+      .toBeInTheDocument();
+    await expect.element(page.getByText("payment declined")).toBeInTheDocument();
+    await expect.element(page.getByText("Loading…")).toBeInTheDocument();
+
+    logs.releaseAll(toLogs([toLogLine("payment accepted", "api", ERROR_SEVERITY)]));
+    await expect.element(page.getByText("payment accepted")).toBeInTheDocument();
+  });
+
+  expectNoReactivityMistakes(artifact);
+});
+
 test("on a phone the volume chart stays short", async () => {
   await switchToPhoneScreen();
   const api = createFakeApi({

@@ -45,6 +45,7 @@ export default function ChartPanel<S extends TimeSeries>(props: ChartPanelProps<
       singleLineHeader={props.singleLineHeader}
       actionsOnHover={props.actionsOnHover}
       actions={props.actions}
+      loading={props.loading}
     >
       <div
         class={[

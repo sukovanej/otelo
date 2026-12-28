@@ -116,6 +116,7 @@ export function createListState<
     (key, after, signal) => options.fetch(after === undefined ? key : { ...key, after }, signal),
     options.pageJoining,
     live,
+    () => [view(), sortOrder(), query().trim()],
   );
 
   const shownResult = () => {
