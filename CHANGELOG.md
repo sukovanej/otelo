@@ -4,7 +4,9 @@ All notable changes to otelo are in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/sukovanej/otelo/compare/v0.0.10...main)
+## [Unreleased](https://github.com/sukovanej/otelo/compare/v0.0.11...main)
+
+## [0.0.11](https://github.com/sukovanej/otelo/compare/v0.0.10...v0.0.11) - 2026-12-29
 
 ### Changed
 
