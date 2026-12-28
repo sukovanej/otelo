@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased](https://github.com/sukovanej/otelo/compare/v0.0.10...main)
 
+### Changed
+
+- A metric chart over a long range, such as 7 days, loads faster. When the step is a whole number of hours, the daemon reads the summaries by the hour instead of those by the minute, and takes the minutes only for the hours that the range cuts or that have no summary yet. The answer adds up to the same numbers, give or take the last digit of an average. `--resolution 1h` follows the same rule, so it no longer misses the newest hour, and it starts at the minute the range starts and not at the hour before it.
+
+### Fixed
+
+- `otelo metrics` and the metrics page list a series that started in the newest hour also when the range is over 14 days. They used to leave it out until that hour had its summary.
+
 ## [0.0.10](https://github.com/sukovanej/otelo/compare/v0.0.9...v0.0.10) - 2026-12-23
 
 ### Added

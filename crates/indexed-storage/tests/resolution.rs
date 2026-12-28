@@ -28,6 +28,20 @@ fn the_longest_range_reads_the_summaries_by_the_hour() {
 }
 
 #[test]
+fn steps_of_whole_hours_read_the_summaries_by_the_hour() {
+    let choose_for_steps = |range_length_ns: i64, step_ns: i64| {
+        let range = TimeRange::new(NOW - range_length_ns, NOW).unwrap();
+        Resolution::choose_for_steps_of_range(range, step_ns)
+    };
+    assert_eq!(choose_for_steps(7 * DAY, 3 * HOUR), Resolution::Hour);
+    assert_eq!(choose_for_steps(7 * HOUR, HOUR), Resolution::Hour);
+    assert_eq!(choose_for_steps(7 * DAY, HOUR / 2), Resolution::Minute);
+    assert_eq!(choose_for_steps(7 * DAY, 3 * HOUR / 2), Resolution::Minute);
+    assert_eq!(choose_for_steps(6 * HOUR, HOUR), Resolution::Raw);
+    assert_eq!(choose_for_steps(15 * DAY, HOUR / 2), Resolution::Hour);
+}
+
+#[test]
 fn a_resolution_has_the_name_the_api_takes() {
     for resolution in [Resolution::Raw, Resolution::Minute, Resolution::Hour] {
         assert_eq!(resolution.name().parse(), Ok(resolution));

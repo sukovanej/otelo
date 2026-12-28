@@ -1971,9 +1971,11 @@ export interface operations {
                 step?: string;
                 /**
                  * @description Which points to read: `raw`, `1m`, or `1h`. When missing, the raw
-                 *     points for a range of 6 hours at most, the summaries by the minute
-                 *     for one of 14 days at most, and the summaries by the hour for a longer
-                 *     one, or the next of them that is still kept where the range starts.
+                 *     points for a range of 6 hours at most, the summaries by the hour for
+                 *     a longer one whose step is a whole number of hours and for one of more
+                 *     than 14 days, and the summaries by the minute for the rest. The
+                 *     summaries by the hour take the minutes of an hour that the range cuts
+                 *     or that is not summarized yet.
                  */
                 resolution?: components["schemas"]["Resolution"];
                 /**

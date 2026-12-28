@@ -860,7 +860,7 @@
           {
             "name": "resolution",
             "in": "query",
-            "description": "Which points to read: `raw`, `1m`, or `1h`. When missing, the raw\npoints for a range of 6 hours at most, the summaries by the minute\nfor one of 14 days at most, and the summaries by the hour for a longer\none, or the next of them that is still kept where the range starts.",
+            "description": "Which points to read: `raw`, `1m`, or `1h`. When missing, the raw\npoints for a range of 6 hours at most, the summaries by the hour for\na longer one whose step is a whole number of hours and for one of more\nthan 14 days, and the summaries by the minute for the rest. The\nsummaries by the hour take the minutes of an hour that the range cuts\nor that is not summarized yet.",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/Resolution"

@@ -203,6 +203,17 @@ fn check_the_groups_of_a_metric(daemon: &Daemon) {
     );
 }
 
+fn check_the_resolution_follows_the_step(daemon: &Daemon) {
+    let read_resolution = |params: &str| {
+        let path = format!("/api/metrics/queue.depth?{params}");
+        read_json_response(&send_get_request(daemon, &path))["resolution"].clone()
+    };
+    assert_eq!(read_resolution("since=1h"), "raw");
+    assert_eq!(read_resolution("since=7d"), "1h");
+    assert_eq!(read_resolution("since=7d&step=30m"), "1m");
+    assert_eq!(read_resolution("since=7d&resolution=1m"), "1m");
+}
+
 fn read_json_response(response: &str) -> Value {
     let (head, body) = response.split_once("\r\n\r\n").unwrap();
     assert!(head.starts_with("HTTP/1.1 200"), "{response}");
@@ -341,6 +352,7 @@ fn the_cli_reads_what_the_api_serves() {
     check_the_routes_and_the_queries_of_a_service(&daemon);
     check_the_groups_of_spans(&daemon);
     check_the_groups_of_a_metric(&daemon);
+    check_the_resolution_follows_the_step(&daemon);
     check_the_pages_of_a_list(&daemon);
     check_the_spec_lists_every_path(&daemon);
     stop_daemon(daemon, StopSignal::Term);

@@ -66,9 +66,11 @@ pub struct MetricParams {
     /// most when missing.
     step: Option<String>,
     /// Which points to read: `raw`, `1m`, or `1h`. When missing, the raw
-    /// points for a range of 6 hours at most, the summaries by the minute
-    /// for one of 14 days at most, and the summaries by the hour for a longer
-    /// one, or the next of them that is still kept where the range starts.
+    /// points for a range of 6 hours at most, the summaries by the hour for
+    /// a longer one whose step is a whole number of hours and for one of more
+    /// than 14 days, and the summaries by the minute for the rest. The
+    /// summaries by the hour take the minutes of an hour that the range cuts
+    /// or that is not summarized yet.
     resolution: Option<Resolution>,
     /// The names to group the series by, separated by commas: attributes,
     /// `service`, or `resource.<key>`, such as `http.route,resource.host.name`.
@@ -121,13 +123,14 @@ pub async fn get_metric_series(
         params.limit,
         RowLimits::up_to_max_rows(20),
         move |opened, limit| {
+            let step_ns = resolve_step(opened.range, requested_step_ns, 120)?;
             let filter = MetricFilter {
                 name,
                 query,
-                step_ns: resolve_step(opened.range, requested_step_ns, 120)?,
-                resolution: params
-                    .resolution
-                    .unwrap_or_else(|| Resolution::choose_for_range_length(opened.range)),
+                step_ns,
+                resolution: params.resolution.unwrap_or_else(|| {
+                    Resolution::choose_for_steps_of_range(opened.range, step_ns)
+                }),
                 grouping,
             };
             Ok(opened.queries.get_metric_series(&filter, limit)?)
