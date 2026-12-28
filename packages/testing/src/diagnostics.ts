@@ -11,6 +11,7 @@ import {
 const CLOCK_BOUND_CODES: DiagnosticCode[] = [
   "HOT_SCOPE_TIME",
   "HOT_SCOPE_RERUNS",
+  "WASTED_RECOMPUTE",
   "LONG_HOLD",
   "SILENT_HOLD",
   "ABANDONED_FLIGHTS",
