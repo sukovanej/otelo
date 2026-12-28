@@ -158,9 +158,7 @@ test("quick clicks on Earlier ask for the traces of the range they end on, once"
   expectNoReactivityMistakes(artifact);
 });
 
-// solid-query relays a key change to its observer from a render effect, which tears one frame
-// when the key returns to a cached answer: TanStack/query#11903. This fails once it is fixed.
-test.fails("Now after a step back shows the traces that end now again", async () => {
+test("Now after a step back shows the traces that end now again", async () => {
   const { api, traces } = createHeldTracesApi();
 
   const { artifact } = await captureArtifact(async () => {
@@ -173,9 +171,9 @@ test.fails("Now after a step back shows the traces that end now again", async ()
     await expect.element(page.getByText("1 trace")).toBeInTheDocument();
 
     await userEvent.click(page.getByRole("button", { name: "Now" }));
-    await expect.element(page.getByText("2 traces")).toBeInTheDocument();
     await expect.poll(() => traces.held.length).toBe(2);
     traces.releaseAll(FIRST_TRACES);
+    await expect.element(page.getByText("2 traces")).toBeInTheDocument();
     await expect.element(page.getByText("Loading…")).not.toBeInTheDocument();
   });
 

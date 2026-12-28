@@ -57,7 +57,7 @@ export function createRangeFetch<K, T>(
   key: Accessor<K>,
   fetcher: (key: K & RangeBounds, signal: AbortSignal) => Promise<T>,
 ): FetchState<T> {
-  return createFetch(queryName, addRangeBounds(range, key), fetcher, range.live);
+  return createFetch(queryName, addRangeBounds(range, key), fetcher, range.live, key);
 }
 
 export function createWholeRangeFetch<K, T>(
@@ -66,7 +66,7 @@ export function createWholeRangeFetch<K, T>(
   key: Accessor<K>,
   fetcher: (key: K & RangeBounds, signal: AbortSignal) => Promise<T>,
 ): FetchState<T> {
-  return createWholeFetch(queryName, addRangeBounds(range, key), fetcher, range.live);
+  return createWholeFetch(queryName, addRangeBounds(range, key), fetcher, range.live, key);
 }
 
 function addRangeBounds<K>(range: LiveRange, key: Accessor<K>): Accessor<K & RangeBounds> {

@@ -92,8 +92,15 @@ Solid 1. Look an API up at https://v2.solidjs.com before you use it.
 - **Fetching goes through `createFetch`** in `fetch.ts`, which wraps `useQuery` of
   `@tanstack/solid-query`. Each caller names its query, so two fetches with the same key
   keep apart in the cache. Solid holds every reader of a changed key until the answer
-  lands, which is right, so acknowledge the wait and never route around it. A control
-  that echoes its own source reads it through `latest(range.since)`, or it lags a click
+  lands, and everything else the same write changed with it, so acknowledge the wait.
+- **A chart waits for its own request only** when the range changes. `createRangeFetch`,
+  `createWholeRangeFetch` and `createListState` pass a `subject`, the key without the range.
+  While the subject stays the same, the last answer stays shown until the next lands, also on
+  the way back to a range the cache still has. Two fetches of the range without a `subject`
+  hold each other. Pass `fetched.loading()` to the `loading` of the panel, which marks it.
+- **A condition around several sections** checks `fetched.failed()` before it reads the data,
+  as `isServiceSilent` does, or one failed request replaces them all with its error.
+- **A control that echoes its own source** reads it through `latest(range.since)`, or it lags a click
   and a second click builds on the old value. The `latest()` read sits in the control's
   own JSX: a memo or projection derived from a held value stays held, even when it reads
   through `latest()`. A handler that builds the next value on a held one reads it through

@@ -41,7 +41,9 @@ export function mountWithApi(api: Api, view: () => JSX.Element): MountedView {
 }
 
 function createQueryClient(): QueryClient {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
   onTestFinished(() => queryClient.clear());
   return queryClient;
 }

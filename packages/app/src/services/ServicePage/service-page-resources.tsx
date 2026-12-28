@@ -1,4 +1,4 @@
-import { createMemo, Match, Show, Switch, useContext } from "solid-js";
+import { createMemo, For, Match, Show, Switch, useContext } from "solid-js";
 
 import { Callout, EmptyMessage } from "@otelo/ui";
 import { ChartPanel, Panel } from "@otelo/viz";
@@ -7,6 +7,17 @@ import { ApiContext } from "../../api";
 import FetchErrorBoundary from "../../FetchErrorBoundary";
 import { createRangeFetch, type RangeState } from "../range";
 import { getServiceResources, RESOURCE_METRIC_NAMES, toResourceCharts } from "../resources";
+import ServicePageChartSkeleton from "./service-page-chart-skeleton";
+
+const CPU_PANEL = {
+  title: "CPU",
+  description: "The CPU time of its processes as a share of one core",
+} as const;
+
+const MEMORY_PANEL = {
+  title: "Memory",
+  description: "The memory of its processes, and on Linux of its cgroup with the page cache",
+} as const;
 
 interface ServicePageResourcesProps {
   readonly service: string;
@@ -38,6 +49,15 @@ export default function ServicePageResources(props: ServicePageResourcesProps) {
       </Show>
       <FetchErrorBoundary>
         <Switch>
+          <Match when={fetchedResources.errorMessage() === undefined && charts() === undefined}>
+            <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <For each={[CPU_PANEL, MEMORY_PANEL]}>
+                {(panel) => (
+                  <ServicePageChartSkeleton title={panel.title} description={panel.description} />
+                )}
+              </For>
+            </div>
+          </Match>
           <Match when={charts()?.state === "missing"}>
             <Panel title="CPU and memory" description="From the host collector">
               <EmptyMessage>
@@ -54,8 +74,8 @@ export default function ServicePageResources(props: ServicePageResourcesProps) {
             {(shown) => (
               <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 <ChartPanel
-                  title="CPU"
-                  description="The CPU time of its processes as a share of one core"
+                  title={CPU_PANEL.title}
+                  description={CPU_PANEL.description}
                   kind="area"
                   unit="ratio"
                   frame={shown().frame}
@@ -65,8 +85,8 @@ export default function ServicePageResources(props: ServicePageResourcesProps) {
                   emptyMessage="No CPU time in this range"
                 />
                 <ChartPanel
-                  title="Memory"
-                  description="The memory of its processes, and on Linux of its cgroup with the page cache"
+                  title={MEMORY_PANEL.title}
+                  description={MEMORY_PANEL.description}
                   kind="line"
                   unit="bytes"
                   frame={shown().frame}

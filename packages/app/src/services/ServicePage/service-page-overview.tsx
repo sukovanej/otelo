@@ -6,6 +6,7 @@ import { ChartPanel, formatValue, Stat, type TimeFrame, type TimeSeries } from "
 import { toTimeFrame } from "../frame";
 import { PERCENTILES, toCountSeries, toErrorRateSeries, toLatencySeries } from "../series";
 import { measureSeconds, toRate, toShare } from "../stats";
+import { OVERVIEW_PANELS } from "./service-page-overview-panels";
 
 interface ServicePageOverviewProps {
   readonly service: Service;
@@ -82,8 +83,8 @@ export default function ServicePageOverview(props: ServicePageOverviewProps) {
 
       <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <ChartPanel
-          title="Requests"
-          description="HTTP requests the service served, by step"
+          title={OVERVIEW_PANELS.requests.title}
+          description={OVERVIEW_PANELS.requests.description}
           kind="bar"
           unit="count"
           frame={frame()}
@@ -92,8 +93,8 @@ export default function ServicePageOverview(props: ServicePageOverviewProps) {
           onZoom={props.onZoom}
         />
         <ChartPanel
-          title="Latency"
-          description="Percentiles of the durations of the requests"
+          title={OVERVIEW_PANELS.latency.title}
+          description={OVERVIEW_PANELS.latency.description}
           kind="line"
           unit="duration"
           frame={frame()}
@@ -103,8 +104,8 @@ export default function ServicePageOverview(props: ServicePageOverviewProps) {
           emptyMessage="No requests in this range"
         />
         <ChartPanel
-          title="Error rate"
-          description="The share of the requests that failed"
+          title={OVERVIEW_PANELS.errorRate.title}
+          description={OVERVIEW_PANELS.errorRate.description}
           kind="area"
           unit="ratio"
           frame={frame()}
@@ -114,8 +115,8 @@ export default function ServicePageOverview(props: ServicePageOverviewProps) {
           emptyMessage="No requests in this range"
         />
         <ChartPanel
-          title="Logs"
-          description="Log lines by level, by step"
+          title={OVERVIEW_PANELS.logs.title}
+          description={OVERVIEW_PANELS.logs.description}
           kind="bar"
           unit="count"
           frame={frame()}

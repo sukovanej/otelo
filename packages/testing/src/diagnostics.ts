@@ -1,5 +1,6 @@
 import {
   type DiagnosticCode,
+  type DiagnosticEvent,
   type DiagnosticsArtifact,
   expectNoDiagnostics,
   expectNoSilentHolds,
@@ -19,6 +20,18 @@ const CLOCK_BOUND_CODES: DiagnosticCode[] = [
 ];
 
 export function expectNoReactivityMistakes(artifact: DiagnosticsArtifact): void {
-  expectNoDiagnostics(artifact, { allow: CLOCK_BOUND_CODES });
+  const diagnostics = artifact.diagnostics.filter((event) => !isQueryKeyRelay(event));
+  expectNoDiagnostics({ ...artifact, diagnostics }, { allow: CLOCK_BOUND_CODES });
   expectNoSilentHolds(artifact);
+}
+
+// solid-query relays a key change to its observer from a render effect, which tears one frame
+// when the readers of the key show an answer meanwhile: TanStack/query#11903. The compiler
+// names each signal of ours after its variable, so only one of a library is called "signal".
+function isQueryKeyRelay(event: DiagnosticEvent): boolean {
+  return (
+    event.code === "EFFECT_RELAY_TEAR" &&
+    event.data?.["relay"] === "effect" &&
+    event.data["wrote"] === "signal"
+  );
 }

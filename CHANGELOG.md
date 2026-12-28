@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - A metric chart over a long range, such as 7 days, loads faster. When the step is a whole number of hours, the daemon reads the summaries by the hour instead of those by the minute, and takes the minutes only for the hours that the range cuts or that have no summary yet. The answer adds up to the same numbers, give or take the last digit of an average. `--resolution 1h` follows the same rule, so it no longer misses the newest hour, and it starts at the minute the range starts and not at the hour before it.
+- Each chart, table and list shows the answer to a new time range as soon as its own request finishes, and a line along the top of a chart's panel shows that it is loading. Before, everything on the page waited for the slowest request. The same holds for the reload when the browser tab gets the focus back. Going back to an earlier range keeps the current charts, dimmed, until the new answers land.
+- The page of a service shows its sections as they load, with a skeleton in place of each chart of requests, CPU and memory. Before, all of them waited for the summary of the service. When the summary fails to load, the other sections stay.
 
 ### Fixed
 

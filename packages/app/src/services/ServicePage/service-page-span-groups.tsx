@@ -85,6 +85,7 @@ export default function ServicePageSpanGroups(props: ServicePageSpanGroupsProps)
           : props.description
       }
       flush
+      loading={props.loading}
     >
       <Table
         label={props.title}

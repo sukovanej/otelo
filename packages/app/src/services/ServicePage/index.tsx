@@ -29,6 +29,7 @@ import {
   writeGroupFilter,
 } from "../span-grouping";
 import ServicePageOverview from "./service-page-overview";
+import ServicePageOverviewSkeleton from "./service-page-overview-skeleton";
 import ServicePageQueries from "./service-page-queries";
 import ServicePageResources from "./service-page-resources";
 import ServicePageSpanGroupModal from "./service-page-span-group-modal";
@@ -100,6 +101,11 @@ export default function ServicePage() {
     const answer = fetchedService.data();
     return answer?.service === name() ? answer : undefined;
   };
+  const isServiceSilent = () => {
+    if (fetchedService.failed()) return false;
+    const stats = service()?.stats;
+    return stats !== undefined && stats.spans === 0 && stats.logs === 0;
+  };
   const linkToTraces = (query: string) => `/traces${range.toSearch({ q: query })}`;
   const linkToLogs = (query: string, view?: string) => `/logs${range.toSearch({ q: query, view })}`;
   const toGroupModalParams = (grouping: SpanGrouping, group: SpanGroup) => ({
@@ -151,147 +157,154 @@ export default function ServicePage() {
           )}
         </Show>
         <FetchErrorBoundary>
-          <Show when={service()}>
-            {(shownService) => (
-              <Show
-                when={shownService().stats.spans > 0 || shownService().stats.logs > 0}
-                fallback={
-                  <EmptyMessage>{name()} sent no spans or logs in this range.</EmptyMessage>
+          <Show
+            when={!isServiceSilent()}
+            fallback={<EmptyMessage>{name()} sent no spans or logs in this range.</EmptyMessage>}
+          >
+            <div class="flex flex-col gap-4">
+              <FetchErrorBoundary>
+                <Show
+                  when={service()}
+                  fallback={
+                    <Show when={fetchedService.errorMessage() === undefined}>
+                      <ServicePageOverviewSkeleton />
+                    </Show>
+                  }
+                >
+                  {(shownService) => (
+                    <ServicePageOverview
+                      service={shownService()}
+                      loading={fetchedService.loading()}
+                      onZoom={zoomRangeTo}
+                    />
+                  )}
+                </Show>
+              </FetchErrorBoundary>
+
+              <Show when={fetchedRoutes.errorMessage()}>
+                {(errorMessage) => <Callout tone="error">{errorMessage()}</Callout>}
+              </Show>
+              <FetchErrorBoundary>
+                <Show when={fetchedRoutes.data()}>
+                  {(routes) => (
+                    <Show when={routes().groups.length > 0}>
+                      <ServicePageSpanGroups
+                        title="Routes"
+                        description="The HTTP requests by method and route"
+                        nameLabel="Route"
+                        countLabel="Requests"
+                        groups={routes()}
+                        loading={fetchedRoutes.loading()}
+                        groupHref={groupHref(SPAN_GROUPINGS.route)}
+                        onOpenGroup={openGroup(SPAN_GROUPINGS.route)}
+                      />
+                    </Show>
+                  )}
+                </Show>
+              </FetchErrorBoundary>
+
+              <ServicePageResources service={name()} range={range} onZoom={zoomRangeTo} />
+
+              <Show when={fetchedQueries.errorMessage()}>
+                {(errorMessage) => <Callout tone="error">{errorMessage()}</Callout>}
+              </Show>
+              <FetchErrorBoundary>
+                <Show when={fetchedQueries.data()}>
+                  {(queries) => (
+                    <Show when={queries().spans.count > 0}>
+                      <ServicePageQueries
+                        queries={queries()}
+                        loading={fetchedQueries.loading()}
+                        onZoom={zoomRangeTo}
+                        queryHref={groupHref(SPAN_GROUPINGS.query)}
+                        onOpenQuery={openGroup(SPAN_GROUPINGS.query)}
+                      />
+                    </Show>
+                  )}
+                </Show>
+              </FetchErrorBoundary>
+
+              <Panel
+                title="Failed traces"
+                description="The newest traces with a failed span of the service"
+                flush
+                loading={fetchedErrorTraces.loading()}
+                actions={
+                  <a href={linkToTraces(`${serviceTerm()} AND error = true`)} class={link}>
+                    All failed traces
+                  </a>
                 }
               >
-                <div class="flex flex-col gap-4">
-                  <ServicePageOverview
-                    service={shownService()}
-                    loading={fetchedService.loading()}
-                    onZoom={zoomRangeTo}
-                  />
-
-                  <Show when={fetchedRoutes.errorMessage()}>
-                    {(errorMessage) => <Callout tone="error">{errorMessage()}</Callout>}
-                  </Show>
-                  <FetchErrorBoundary>
-                    <Show when={fetchedRoutes.data()}>
-                      {(routes) => (
-                        <Show when={routes().groups.length > 0}>
-                          <ServicePageSpanGroups
-                            title="Routes"
-                            description="The HTTP requests by method and route"
-                            nameLabel="Route"
-                            countLabel="Requests"
-                            groups={routes()}
-                            loading={fetchedRoutes.loading()}
-                            groupHref={groupHref(SPAN_GROUPINGS.route)}
-                            onOpenGroup={openGroup(SPAN_GROUPINGS.route)}
-                          />
-                        </Show>
-                      )}
-                    </Show>
-                  </FetchErrorBoundary>
-
-                  <ServicePageResources service={name()} range={range} onZoom={zoomRangeTo} />
-
-                  <Show when={fetchedQueries.errorMessage()}>
-                    {(errorMessage) => <Callout tone="error">{errorMessage()}</Callout>}
-                  </Show>
-                  <FetchErrorBoundary>
-                    <Show when={fetchedQueries.data()}>
-                      {(queries) => (
-                        <Show when={queries().spans.count > 0}>
-                          <ServicePageQueries
-                            queries={queries()}
-                            loading={fetchedQueries.loading()}
-                            onZoom={zoomRangeTo}
-                            queryHref={groupHref(SPAN_GROUPINGS.query)}
-                            onOpenQuery={openGroup(SPAN_GROUPINGS.query)}
-                          />
-                        </Show>
-                      )}
-                    </Show>
-                  </FetchErrorBoundary>
-
-                  <Panel
-                    title="Failed traces"
-                    description="The newest traces with a failed span of the service"
-                    flush
-                    actions={
-                      <a href={linkToTraces(`${serviceTerm()} AND error = true`)} class={link}>
-                        All failed traces
-                      </a>
-                    }
-                  >
-                    <Show when={fetchedErrorTraces.errorMessage()}>
-                      {(errorMessage) => (
-                        <div class="p-3">
-                          <Callout tone="error">{errorMessage()}</Callout>
-                        </div>
-                      )}
-                    </Show>
-                    <FetchErrorBoundary>
-                      <Show when={fetchedErrorTraces.data()}>
-                        {(traces) => (
-                          <Show
-                            when={traces().traces.length > 0}
-                            fallback={
-                              <EmptyMessage>
-                                No trace of {name()} failed in this range.
-                              </EmptyMessage>
-                            }
-                          >
-                            <TraceList
-                              traces={traces().traces}
-                              onOpen={(id) => navigate(`/traces/${id}`)}
-                            />
-                          </Show>
-                        )}
-                      </Show>
-                    </FetchErrorBoundary>
-                  </Panel>
-
-                  <Panel
-                    title="Error logs"
-                    description="The error logs of the service by message template"
-                    flush
-                    actions={
-                      <a
-                        href={linkToLogs(`${serviceTerm()} AND level >= error`, "groups")}
-                        class={link}
+                <Show when={fetchedErrorTraces.errorMessage()}>
+                  {(errorMessage) => (
+                    <div class="p-3">
+                      <Callout tone="error">{errorMessage()}</Callout>
+                    </div>
+                  )}
+                </Show>
+                <FetchErrorBoundary>
+                  <Show when={fetchedErrorTraces.data()}>
+                    {(traces) => (
+                      <Show
+                        when={traces().traces.length > 0}
+                        fallback={
+                          <EmptyMessage>No trace of {name()} failed in this range.</EmptyMessage>
+                        }
                       >
-                        All error logs
-                      </a>
-                    }
-                  >
-                    <Show when={fetchedErrorLogs.errorMessage()}>
-                      {(errorMessage) => (
-                        <div class="p-3">
-                          <Callout tone="error">{errorMessage()}</Callout>
-                        </div>
-                      )}
-                    </Show>
-                    <FetchErrorBoundary>
-                      <Show when={fetchedErrorLogs.data()}>
-                        {(logGroups) => (
-                          <Show
-                            when={logGroups().groups.length > 0}
-                            fallback={
-                              <EmptyMessage>{name()} logged no errors in this range.</EmptyMessage>
-                            }
-                          >
-                            <LogGroupList
-                              groups={logGroups().groups}
-                              onShowLines={(term) =>
-                                navigate(
-                                  linkToLogs(addTerm(`${serviceTerm()} AND level >= error`, term)),
-                                )
-                              }
-                            />
-                          </Show>
-                        )}
+                        <TraceList
+                          traces={traces().traces}
+                          onOpen={(id) => navigate(`/traces/${id}`)}
+                        />
                       </Show>
-                    </FetchErrorBoundary>
-                  </Panel>
-                </div>
-              </Show>
-            )}
+                    )}
+                  </Show>
+                </FetchErrorBoundary>
+              </Panel>
+
+              <Panel
+                title="Error logs"
+                description="The error logs of the service by message template"
+                flush
+                loading={fetchedErrorLogs.loading()}
+                actions={
+                  <a
+                    href={linkToLogs(`${serviceTerm()} AND level >= error`, "groups")}
+                    class={link}
+                  >
+                    All error logs
+                  </a>
+                }
+              >
+                <Show when={fetchedErrorLogs.errorMessage()}>
+                  {(errorMessage) => (
+                    <div class="p-3">
+                      <Callout tone="error">{errorMessage()}</Callout>
+                    </div>
+                  )}
+                </Show>
+                <FetchErrorBoundary>
+                  <Show when={fetchedErrorLogs.data()}>
+                    {(logGroups) => (
+                      <Show
+                        when={logGroups().groups.length > 0}
+                        fallback={
+                          <EmptyMessage>{name()} logged no errors in this range.</EmptyMessage>
+                        }
+                      >
+                        <LogGroupList
+                          groups={logGroups().groups}
+                          onShowLines={(term) =>
+                            navigate(
+                              linkToLogs(addTerm(`${serviceTerm()} AND level >= error`, term)),
+                            )
+                          }
+                        />
+                      </Show>
+                    )}
+                  </Show>
+                </FetchErrorBoundary>
+              </Panel>
+            </div>
           </Show>
         </FetchErrorBoundary>
       </div>

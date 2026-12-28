@@ -9,6 +9,7 @@ interface PanelProps {
   readonly fill?: boolean | undefined;
   readonly singleLineHeader?: boolean | undefined;
   readonly actionsOnHover?: boolean | undefined;
+  readonly loading?: boolean | undefined;
   readonly children: JSX.Element;
 }
 
@@ -18,13 +19,17 @@ export default function Panel(props: PanelProps) {
   return (
     <section
       class={[
-        "group/panel @container/panel flex min-w-0 flex-col overflow-clip rounded-lg border border-line bg-panel",
+        "group/panel @container/panel relative flex min-w-0 flex-col overflow-clip rounded-lg border border-line bg-panel",
         { "h-full": props.fill },
       ]}
+      aria-busy={props.loading ? "true" : undefined}
       // What sits on the panel and has to cover what scrolls under it, such
       // as the header of a table, takes the color of the panel.
       style={{ "--viz-surface": "var(--color-panel)" }}
     >
+      <Show when={props.loading}>
+        <span class="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-accent motion-safe:animate-pulse" />
+      </Show>
       <Show when={props.title || actions()}>
         <header
           class={[
