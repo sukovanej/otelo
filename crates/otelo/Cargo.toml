@@ -16,7 +16,6 @@ anyhow = { workspace = true }
 axum = { workspace = true }
 clap = { workspace = true }
 jiff = { workspace = true }
-keyring = { workspace = true }
 opentelemetry = { workspace = true }
 opentelemetry-appender-tracing = { workspace = true }
 opentelemetry-otlp = { workspace = true }
@@ -36,6 +35,7 @@ otelo-indexed-storage = { workspace = true }
 otelo-indexed-storage-sqlite = { workspace = true }
 otelo-update = { workspace = true }
 rpassword = { workspace = true }
+tempfile = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
@@ -45,7 +45,6 @@ ureq = { workspace = true }
 
 [dev-dependencies]
 rusqlite = { workspace = true }
-tempfile = { workspace = true }
 
 [lints]
 workspace = true

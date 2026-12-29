@@ -1,0 +1,56 @@
+name: Build archives
+
+# `release.yml` and `canary.yml` call this. One Linux job builds the archives of every target.
+on:
+  workflow_call:
+    inputs:
+      # dist passes its plan to each job of `local-artifacts-jobs`.
+      plan:
+        type: string
+        required: false
+      version:
+        description: The version to build, or else the one in Cargo.toml
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      # The first `rustc` installs the toolchain of rust-toolchain.toml, whose version keys the cache.
+      - run: rustc --version
+      # The cache holds the dependencies only, so the workspace crates build again in each run.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: archives
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The version changes only in this build. The workflow commits nothing.
+      - name: Set the version
+        if: ${{ inputs.version }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          perl -pi -e 's/^version = ".*"/version = "$ENV{VERSION}"/' Cargo.toml
+          cargo update --workspace --quiet
+      - run: mise run build:archives
+      # dist reads each `*-dist-manifest.json`, and the installer checks the digests in this one.
+      - name: Write the digests for the installer
+        working-directory: target/archives
+        run: |
+          jq --null-input --raw-input '
+            [inputs | capture("^(?<sha256>[0-9a-f]{64}) \\*(?<name>.+)$")]
+            | {artifacts: (map({key: .name, value: {name, kind: "executable-zip", checksums: {sha256}}}) | from_entries)}
+          ' *.sha256 > archives-dist-manifest.json
+      - uses: actions/upload-artifact@v7
+        with:
+          # `release.yml` downloads `artifacts-*`.
+          name: artifacts-build-archives
+          path: target/archives/
+          if-no-files-found: error

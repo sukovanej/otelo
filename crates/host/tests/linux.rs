@@ -134,7 +134,7 @@ fn reads_the_memory_in_bytes() {
     let machine = Machine::with_cgroup_v2();
     assert_eq!(
         machine.linux_files().read_memory().unwrap(),
-        Memory::Meminfo {
+        Memory {
             total_bytes: 980_204 * 1024,
             free_bytes: 85_332 * 1024,
             cached_bytes: 496_224 * 1024,

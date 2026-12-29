@@ -1,31 +1,37 @@
 mod identity;
-mod launchd;
 mod linux;
 mod mapping;
+#[cfg(target_os = "linux")]
 mod reader;
 mod snapshot;
 
 use opentelemetry_proto::tonic::collector::metrics::v1::ExportMetricsServiceRequest;
 use otelo_indexed_storage::{PipelineReading, StorageSize};
 
-pub use identity::{HostIdentity, find_platform_uuid_in_ioreg_output};
-pub use launchd::find_running_jobs_in_launchctl_list;
+pub use identity::HostIdentity;
 pub use linux::LinuxFiles;
 pub use mapping::SnapshotMapper;
+#[cfg(target_os = "linux")]
 pub use reader::MachineReader;
 pub use snapshot::{
-    CgroupMemory, Cpu, CpuTicks, Filesystem, Interface, LaunchdJob, LoadAverage, Memory, Pid,
-    Process, ProcessUsage, Services, Snapshot, Swap, Unit,
+    CgroupMemory, CpuTicks, Filesystem, Interface, LoadAverage, Memory, ProcessUsage, Services,
+    Snapshot, Swap, Unit,
 };
 
 pub struct Collector {
+    #[cfg(target_os = "linux")]
     machine_reader: MachineReader,
     snapshot_mapper: SnapshotMapper,
 }
 
 impl Collector {
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(clippy::missing_const_for_fn, reason = "on Linux it reads the machine")
+    )]
     pub fn new(host: HostIdentity) -> anyhow::Result<Self> {
         Ok(Self {
+            #[cfg(target_os = "linux")]
             machine_reader: MachineReader::new()?,
             snapshot_mapper: SnapshotMapper::new(host),
         })
@@ -38,10 +44,13 @@ impl Collector {
         storage_size: Option<StorageSize>,
         pipeline: Option<&PipelineReading>,
     ) -> anyhow::Result<ExportMetricsServiceRequest> {
-        let snapshot = self.machine_reader.read_snapshot()?;
+        #[cfg(target_os = "linux")]
+        let snapshot = Some(self.machine_reader.read_snapshot()?);
+        #[cfg(not(target_os = "linux"))]
+        let snapshot = None;
         Ok(self.snapshot_mapper.map_snapshot_to_request(
             recorded_at,
-            &snapshot,
+            snapshot.as_ref(),
             storage_size,
             pipeline,
         ))

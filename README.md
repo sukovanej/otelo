@@ -8,7 +8,7 @@ otelo receives the OpenTelemetry logs, traces, and metrics of the apps on one se
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/sukovanej/otelo/releases/latest/download/otelo-installer.sh | sh
 ```
 
-The installer puts `otelo` in `~/.local/bin`. Releases cover Linux on aarch64 and x86_64, and macOS on Apple silicon. The server runs on Linux. The macOS build is for the CLI on your own machine.
+The installer puts `otelo` in `~/.local/bin`. Releases cover Linux on aarch64 and x86_64, and macOS on Apple silicon. The server runs on Linux. The macOS build is for the CLI on your own machine: `otelo serve` runs there too, but collects no CPU, memory, disk, network, or service metrics.
 
 ## Run
 
@@ -18,7 +18,7 @@ The installer puts `otelo` in `~/.local/bin`. Releases cover Linux on aarch64 an
 echo "OTELO_SECRET=$(openssl rand -hex 32)"
 ```
 
-The CLI sends the secret of a daemon from the keyring of the OS, where `otelo login` puts it, or else from `OTELO_SECRET`.
+`otelo login` keeps the secret of a daemon in a file under `~/.config/otelo/secrets`, one per address, which only your user can read. The CLI sends that secret, or else the one in `OTELO_SECRET`.
 
 ## Update
 

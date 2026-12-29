@@ -26,6 +26,47 @@ run = "pnpm exec vite build"
 sources = ["../*/src/**/*", "index.html", "vite.config.ts", "../../pnpm-lock.yaml"]
 outputs = ["dist/index.html"]
 
+# zig brings the headers and the system library of macOS, so no Mac and no Apple SDK takes part. It
+# has no Apple framework: a dependency that links one, such as `security-framework`, fails here.
+[tasks."build:archives"]
+description = "Build the release archives of every target, macOS too, into target/archives"
+depends = ["web:build"]
+tools = { zig = "0.17.1", "aqua:rust-cross/cargo-zigbuild" = "0.25.1" }
+# Without it zig asks for a much newer macOS than Rust does.
+env = { MACOSX_DEPLOYMENT_TARGET = "11.0" }
+run = '''
+set -eu
+dist_config=$(cargo metadata --no-deps --format-version 1 | jq -c '.metadata.dist')
+targets=$(echo "$dist_config" | jq -r '.targets[]')
+glibc=$(echo "$dist_config" | jq -r '."min-glibc-version"."*"')
+# Without the UI the binary links, but it serves no page.
+test -s packages/app/dist/index.html
+
+rustup target add $targets
+set --
+for target in $targets; do
+  case "$target" in
+    *-linux-gnu) set -- "$@" --target "$target.$glibc" ;;
+    *) set -- "$@" --target "$target" ;;
+  esac
+done
+cargo zigbuild --locked --profile dist --package otelo "$@"
+
+rm -rf target/archives
+mkdir -p target/archives
+for target in $targets; do
+  name="otelo-$target"
+  mkdir "target/archives/$name"
+  cp "target/$target/dist/otelo" README.md CHANGELOG.md LICENSE "target/archives/$name"
+  (
+    cd target/archives
+    tar -czf "$name.tar.gz" "$name"
+    shasum -a 256 -b "$name.tar.gz" > "$name.tar.gz.sha256"
+    rm -r "$name"
+  )
+done
+'''
+
 [tasks."web:dev"]
 description = "Serve the web UI with reloading on :5173, with the API of a daemon on :7070"
 depends = ["web:install"]

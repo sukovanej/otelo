@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use opentelemetry_proto::tonic::collector::metrics::v1::ExportMetricsServiceRequest;
 use otelo_host::{
-    CgroupMemory, Cpu, CpuTicks, Filesystem, HostIdentity, Interface, LaunchdJob, LoadAverage,
-    Memory, Pid, Process, ProcessUsage, Services, Snapshot, SnapshotMapper, Swap, Unit,
+    CgroupMemory, CpuTicks, Filesystem, HostIdentity, Interface, LoadAverage, Memory, ProcessUsage,
+    Services, Snapshot, SnapshotMapper, Swap, Unit,
 };
 use otelo_indexed_storage::{
     Batch, FrameCounts, PipelineMeters, Points, RecordCounts, StorageSize, Temporality,
@@ -25,16 +25,18 @@ fn droplet() -> HostIdentity {
 
 fn idle_machine() -> Snapshot {
     Snapshot {
-        cpu: Cpu::TicksByMode(CpuTicks::default()),
+        cpu_ticks: CpuTicks::default(),
         load_average: LoadAverage {
             one_minute: 0.5,
             five_minutes: 0.25,
             fifteen_minutes: 0.125,
         },
-        memory: Memory::UsedAndFree {
+        memory: Memory {
             total_bytes: 1000,
-            used_bytes: 600,
             free_bytes: 100,
+            cached_bytes: 200,
+            reclaimable_slab_bytes: 50,
+            buffers_bytes: 30,
         },
         swap: Swap {
             used_bytes: 0,
@@ -91,7 +93,7 @@ fn collect_point_rows(batch: &Batch) -> Vec<PointRow> {
 
 fn map_to_point_rows(snapshot_mapper: &mut SnapshotMapper, snapshot: &Snapshot) -> Vec<PointRow> {
     collect_point_rows(&map_request_to_batch(
-        snapshot_mapper.map_snapshot_to_request(TICK_AT, snapshot, None, None),
+        snapshot_mapper.map_snapshot_to_request(TICK_AT, Some(snapshot), None, None),
     ))
 }
 
@@ -140,7 +142,7 @@ fn the_cpu_shares_are_the_change_between_two_readings() {
         steal: first_ticks.steal + 3,
     };
     let snapshot_with_ticks = |ticks| Snapshot {
-        cpu: Cpu::TicksByMode(ticks),
+        cpu_ticks: ticks,
         ..idle_machine()
     };
     let rows = map_to_point_rows(&mut snapshot_mapper, &snapshot_with_ticks(first_ticks));
@@ -174,40 +176,9 @@ fn the_cpu_shares_are_the_change_between_two_readings() {
 }
 
 #[test]
-fn a_machine_without_cpu_modes_sends_one_share() {
+fn the_memory_has_four_states_that_add_up_to_the_limit() {
     let mut snapshot_mapper = SnapshotMapper::new(droplet());
-    let rows = map_to_point_rows(
-        &mut snapshot_mapper,
-        &Snapshot {
-            cpu: Cpu::Utilization(0.25),
-            ..idle_machine()
-        },
-    );
-    let shares: Vec<&PointRow> = rows
-        .iter()
-        .filter(|row| row.name == "system.cpu.utilization")
-        .collect();
-    assert_eq!(shares.len(), 1);
-    assert_eq!(shares[0].attributes, json!({}));
-    assert!((shares[0].value - 0.25).abs() < f64::EPSILON);
-}
-
-#[test]
-fn the_memory_of_linux_has_four_states_that_add_up_to_the_limit() {
-    let mut snapshot_mapper = SnapshotMapper::new(droplet());
-    let rows = map_to_point_rows(
-        &mut snapshot_mapper,
-        &Snapshot {
-            memory: Memory::Meminfo {
-                total_bytes: 1000,
-                free_bytes: 100,
-                cached_bytes: 200,
-                reclaimable_slab_bytes: 50,
-                buffers_bytes: 30,
-            },
-            ..idle_machine()
-        },
-    );
+    let rows = map_to_point_rows(&mut snapshot_mapper, &idle_machine());
     assert_eq!(
         values_by_attribute(&rows, "system.memory.usage", "system.memory.state"),
         owned_pairs(&[
@@ -224,16 +195,6 @@ fn the_memory_of_linux_has_four_states_that_add_up_to_the_limit() {
     assert_eq!(
         (limit.kind, limit.unit.as_str(), limit.value.to_bits()),
         ("updown", "By", 1000_f64.to_bits())
-    );
-}
-
-#[test]
-fn the_memory_of_macos_has_the_states_it_reports() {
-    let mut snapshot_mapper = SnapshotMapper::new(droplet());
-    let rows = map_to_point_rows(&mut snapshot_mapper, &idle_machine());
-    assert_eq!(
-        values_by_attribute(&rows, "system.memory.usage", "system.memory.state"),
-        owned_pairs(&[("used", 600.0), ("free", 100.0)])
     );
 }
 
@@ -357,34 +318,6 @@ fn a_disk_counts_once_under_its_shortest_mount_point() {
 }
 
 #[test]
-fn the_volumes_of_an_apfs_container_count_once() {
-    let mut snapshot_mapper = SnapshotMapper::new(droplet());
-    let rows = map_to_point_rows(
-        &mut snapshot_mapper,
-        &Snapshot {
-            filesystems: vec![
-                filesystem("Data", "/System/Volumes/Data", "apfs", 494_384_795_648),
-                filesystem("Macintosh HD", "/", "apfs", 494_384_795_648),
-                filesystem("Backup", "/Volumes/Backup", "apfs", 1_000_000_000_000),
-            ],
-            ..idle_machine()
-        },
-    );
-    let devices: Vec<(String, f64)> =
-        values_by_attribute(&rows, "system.filesystem.usage", "system.device")
-            .into_iter()
-            .step_by(2)
-            .collect();
-    assert_eq!(
-        devices,
-        owned_pairs(&[
-            ("Macintosh HD", 370_788_596_736.0),
-            ("Backup", 750_000_000_000.0),
-        ])
-    );
-}
-
-#[test]
 fn leaves_out_the_loopback_and_the_idle_interfaces() {
     let mut snapshot_mapper = SnapshotMapper::new(droplet());
     let interface = |name: &str, received_bytes, transmitted_bytes| Interface {
@@ -437,7 +370,7 @@ fn a_unit_is_a_service_with_the_attributes_of_the_host() {
     });
     let batch = map_request_to_batch(snapshot_mapper.map_snapshot_to_request(
         TICK_AT,
-        &Snapshot {
+        Some(&Snapshot {
             services: Services::Cgroups {
                 units: vec![
                     unit("caddy", None),
@@ -447,7 +380,7 @@ fn a_unit_is_a_service_with_the_attributes_of_the_host() {
                 otelo_unit_name: Some("otelo".into()),
             },
             ..idle_machine()
-        },
+        }),
         None,
         None,
     ));
@@ -490,83 +423,6 @@ fn a_unit_is_a_service_with_the_attributes_of_the_host() {
     );
 }
 
-const fn process(pid: u32, parent_pid: u32, cpu_millis: u64, resident_bytes: u64) -> Process {
-    Process {
-        pid: Pid(pid),
-        parent_pid: Some(Pid(parent_pid)),
-        usage: ProcessUsage {
-            cpu_time: Duration::from_millis(cpu_millis),
-            resident_bytes,
-        },
-    }
-}
-
-fn launchd_machine(processes: Vec<Process>) -> Snapshot {
-    let job = |label: &str, main_pid| LaunchdJob {
-        label: label.into(),
-        main_pid: Pid(main_pid),
-    };
-    Snapshot {
-        services: Services::ProcessTrees {
-            jobs: vec![
-                job("com.example.mudro", 10),
-                job("com.example.otelo", 50),
-                job("com.example.stopped", 70),
-            ],
-            processes,
-            otelo_pid: Pid(51),
-        },
-        ..idle_machine()
-    }
-}
-
-#[test]
-fn the_cpu_time_of_a_process_tree_never_falls_when_a_child_exits() {
-    let mut snapshot_mapper = SnapshotMapper::new(droplet());
-    let otelo_processes = [process(50, 1, 100, 10), process(51, 50, 100, 10)];
-    let mut map_tick_with_mudro = |mudro_processes: &[Process]| {
-        let processes = [
-            mudro_processes,
-            otelo_processes.as_slice(),
-            &[process(99, 1, 9000, 9000)],
-        ]
-        .concat();
-        let rows = map_to_point_rows(&mut snapshot_mapper, &launchd_machine(processes));
-        let services: Vec<String> = rows
-            .iter()
-            .filter(|row| row.name == "process.cpu.time")
-            .map(|row| row.service.clone())
-            .collect();
-        // The job that holds otelo and the job without a process are left out.
-        assert_eq!(services, ["otelo", "com.example.mudro"]);
-        values_of_service(&rows, "com.example.mudro")
-    };
-
-    // The first reading only sets where the counting starts.
-    assert_eq!(
-        map_tick_with_mudro(&[
-            process(10, 1, 5000, 100),
-            process(11, 10, 2000, 200),
-            process(12, 11, 8000, 300),
-        ]),
-        owned_pairs(&[("process.cpu.time", 0.0), ("process.memory.usage", 600.0)])
-    );
-    // The grandchild 12 exited with its 8 seconds. The others gained 1 and 2 seconds.
-    assert_eq!(
-        map_tick_with_mudro(&[process(10, 1, 6000, 100), process(11, 10, 4000, 250)]),
-        owned_pairs(&[("process.cpu.time", 3.0), ("process.memory.usage", 350.0)])
-    );
-    // A child that started since the last reading counts with all its time.
-    assert_eq!(
-        map_tick_with_mudro(&[
-            process(10, 1, 6000, 100),
-            process(11, 10, 4500, 250),
-            process(13, 10, 250, 50),
-        ]),
-        owned_pairs(&[("process.cpu.time", 3.75), ("process.memory.usage", 400.0)])
-    );
-}
-
 #[test]
 fn the_size_of_the_storage_is_a_level_by_kind_of_file() {
     let mut snapshot_mapper = SnapshotMapper::new(droplet());
@@ -576,7 +432,7 @@ fn the_size_of_the_storage_is_a_level_by_kind_of_file() {
         state_bytes: 8192,
     };
     let rows = collect_point_rows(&map_request_to_batch(
-        snapshot_mapper.map_snapshot_to_request(TICK_AT, &idle_machine(), Some(storage_size), None),
+        snapshot_mapper.map_snapshot_to_request(TICK_AT, None, Some(storage_size), None),
     ));
     assert_eq!(
         values_by_attribute(&rows, "otelo.storage.size", "otelo.storage.file"),
@@ -629,7 +485,7 @@ fn the_pipeline_reports_each_side_by_signal() {
     meters.set_index_lag(Signal::Logs, Duration::from_millis(1_500));
     let batch = map_request_to_batch(SnapshotMapper::new(droplet()).map_snapshot_to_request(
         TICK_AT,
-        &idle_machine(),
+        None,
         None,
         Some(&meters.read_pipeline()),
     ));

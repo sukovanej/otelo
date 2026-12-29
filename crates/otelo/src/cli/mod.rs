@@ -1,10 +1,12 @@
 mod catalog;
 pub mod client;
+mod config_directory;
 mod dashboards;
 mod login;
 mod logs;
 mod metrics;
 mod remote;
+mod secret_file;
 mod services;
 mod span_groups;
 pub mod table;

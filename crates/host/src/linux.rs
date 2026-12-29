@@ -72,7 +72,7 @@ impl LinuxFiles {
                 .map(|kibibytes| kibibytes * BYTES_PER_KIBIBYTE)
                 .with_context(|| format!("{} has no {field} in kB", path.display()))
         };
-        Ok(Memory::Meminfo {
+        Ok(Memory {
             total_bytes: read_field_in_bytes("MemTotal")?,
             free_bytes: read_field_in_bytes("MemFree")?,
             cached_bytes: read_field_in_bytes("Cached")?,

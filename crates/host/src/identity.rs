@@ -1,12 +1,12 @@
 use std::fs;
-use std::process::Command;
 
 use opentelemetry_proto::tonic::common::v1::{AnyValue, KeyValue, any_value};
 use opentelemetry_proto::tonic::resource::v1::Resource;
 
-// OpenTelemetry names these files and this command as the sources of `host.id`.
+const HOSTNAME_PATH: &str = "/proc/sys/kernel/hostname";
+
+// OpenTelemetry names these files as the sources of `host.id`.
 const MACHINE_ID_PATHS: [&str; 2] = ["/etc/machine-id", "/var/lib/dbus/machine-id"];
-const IOREG_PATH: &str = "/usr/sbin/ioreg";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostIdentity {
@@ -20,12 +20,8 @@ impl HostIdentity {
     #[must_use]
     pub fn read_from_this_machine() -> Self {
         Self {
-            name: sysinfo::System::host_name().ok(),
-            id: if cfg!(target_os = "macos") {
-                read_platform_uuid()
-            } else {
-                read_machine_id()
-            },
+            name: read_trimmed_file(HOSTNAME_PATH),
+            id: MACHINE_ID_PATHS.into_iter().find_map(read_trimmed_file),
             arch: match std::env::consts::ARCH {
                 "x86_64" => "amd64",
                 "aarch64" => "arm64",
@@ -75,28 +71,7 @@ pub fn string_key_value(key: &str, value: String) -> KeyValue {
     }
 }
 
-fn read_machine_id() -> Option<String> {
-    MACHINE_ID_PATHS
-        .iter()
-        .filter_map(|path| fs::read_to_string(path).ok())
-        .map(|machine_id| machine_id.trim().to_owned())
-        .find(|machine_id| !machine_id.is_empty())
-}
-
-fn read_platform_uuid() -> Option<String> {
-    let output = Command::new(IOREG_PATH)
-        .args(["-rd1", "-c", "IOPlatformExpertDevice"])
-        .output()
-        .ok()?;
-    find_platform_uuid_in_ioreg_output(&String::from_utf8_lossy(&output.stdout))
-}
-
-#[must_use]
-pub fn find_platform_uuid_in_ioreg_output(output: &str) -> Option<String> {
-    output.lines().find_map(|line| {
-        let (key, value) = line.split_once('=')?;
-        key.contains("\"IOPlatformUUID\"")
-            .then(|| value.trim().trim_matches('"').to_owned())
-            .filter(|uuid| !uuid.is_empty())
-    })
+fn read_trimmed_file(path: &str) -> Option<String> {
+    let contents = fs::read_to_string(path).ok()?;
+    Some(contents.trim().to_owned()).filter(|contents| !contents.is_empty())
 }

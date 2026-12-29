@@ -41,9 +41,9 @@ enum Command {
     Dashboard(cli::DashboardArgs),
     /// List, add, or remove the otelo daemons on other machines that --daemon can name
     Remote(cli::RemoteArgs),
-    /// Store the secret of a daemon in the keyring, read from the terminal or stdin
+    /// Store the secret of a daemon in ~/.config/otelo/secrets, read from the terminal or stdin
     Login(cli::LoginArgs),
-    /// Delete the secret of a daemon from the keyring
+    /// Delete the secret of a daemon from ~/.config/otelo/secrets
     Logout(cli::LogoutArgs),
     /// Print the spec of the query API that /api/openapi.json serves, without a daemon
     Openapi,
