@@ -2101,7 +2101,7 @@
             "$ref": "#/components/schemas/SignalIndexing"
           },
           "metrics": {
-            "$ref": "#/components/schemas/SignalIndexing"
+            "$ref": "#/components/schemas/MetricsIndexing"
           },
           "spans": {
             "$ref": "#/components/schemas/SignalIndexing"
@@ -2568,6 +2568,85 @@
           }
         }
       },
+      "MetricsIndexing": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The indexer has not read the journal yet since the daemon started.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "starting"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The index is behind the journal, after a start, a rebuild, or a burst.",
+            "required": [
+              "indexed_percent",
+              "state"
+            ],
+            "properties": {
+              "indexed_percent": {
+                "type": "integer",
+                "format": "int32",
+                "description": "How much of what the journal received since the catch-up began\nthe index holds, from 0 to 99.",
+                "minimum": 0
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "catching_up"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The index holds the points, and summarizes them from the oldest to the\nnewest. A query that reads the summaries misses the newest points.",
+            "required": [
+              "summarized_percent",
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "summarizing"
+                ]
+              },
+              "summarized_percent": {
+                "type": "integer",
+                "format": "int32",
+                "description": "How much of the time since the summarizing began the summaries\ncover, from 0 to 99.",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The index holds what the journal received up to the last second or so,\nand its summaries are at most a few minutes behind.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "caught_up"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "How far the index has read the journal of the metrics, and summarized their\npoints by the minute."
+      },
       "Percentiles": {
         "type": "object",
         "description": "Percentiles of the values a histogram recorded.",
@@ -2911,7 +2990,7 @@
             }
           }
         ],
-        "description": "How far the index has read the journal of one signal."
+        "description": "How far the index has read the journal of the logs or the spans."
       },
       "SpanBucket": {
         "type": "object",

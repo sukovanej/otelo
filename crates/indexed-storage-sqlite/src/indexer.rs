@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use otelo_indexed_storage::{
-    Batch, FrameCounts, Indexing, PipelineMeters, RecordCounts, Records, SignalIndexing,
-    now_unix_nanos,
+    Batch, FrameCounts, Indexing, MetricsIndexing, PipelineMeters, RecordCounts, Records,
+    SignalIndexing, now_unix_nanos,
 };
 use otelo_journal::{Frame, Frames, Hour, Journal, Position, SyncedEnd, SyncedEndInbox};
 use otelo_query::Signal;
@@ -30,6 +30,9 @@ const INDEX_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 const RETRY_AFTER_READ_FAILURE: Duration = Duration::from_mins(1);
 // A burst of frames puts the index a moment behind, which is not worth telling the reader.
 const MAX_LAG_OF_CAUGHT_UP_INDEX: Duration = Duration::from_secs(10);
+// The summaries are always a few minutes behind, as they wait for late batches and run once a
+// minute.
+const MAX_LAG_OF_CAUGHT_UP_SUMMARIES: Duration = Duration::from_mins(10);
 
 pub type FrameMapper = Arc<dyn Fn(Signal, &[u8]) -> anyhow::Result<Batch> + Send + Sync>;
 
@@ -147,6 +150,17 @@ struct SignalCursor {
     journal_read: JournalRead,
 }
 
+#[derive(Clone, Copy, Default)]
+enum MetricSummaries {
+    #[default]
+    WaitingForIndex,
+    Due,
+    CatchingUp {
+        first_summarized_until_at: i64,
+    },
+    CaughtUp,
+}
+
 impl SignalCursor {
     fn follow_catch_up(
         &mut self,
@@ -163,7 +177,7 @@ impl SignalCursor {
             .catch_up_first_received_at
             .get_or_insert(first_frame_received_at);
         SignalIndexing::CatchingUp {
-            indexed_percent: measure_indexed_percent(
+            indexed_percent: measure_covered_percent(
                 catch_up_first_received_at,
                 last_frame_received_at,
                 journal_received_until,
@@ -180,6 +194,7 @@ struct IndexerState {
     meters: Arc<PipelineMeters>,
     indexing: watch::Sender<Indexing>,
     cursors: [SignalCursor; 3],
+    metric_summaries: MetricSummaries,
     applied_indexes: Option<VersionedAttributes>,
     rejected_points: u64,
     reported_rejected_points: u64,
@@ -206,6 +221,7 @@ impl IndexerState {
             meters,
             indexing,
             cursors,
+            metric_summaries: MetricSummaries::default(),
             applied_indexes: None,
             rejected_points: 0,
             reported_rejected_points: 0,
@@ -230,6 +246,10 @@ impl IndexerState {
             self.apply_index_changes();
             due_signals
                 .retain(|&signal| self.index_next_frames_or_log(signal) == Progress::MoreIsDue);
+            // The last rollup had only the points indexed by then.
+            if matches!(self.metric_summaries, MetricSummaries::Due) {
+                next_rollup_at = Instant::now();
+            }
             if due_signals.is_empty()
                 && !self.has_failed_indexing()
                 && let Some(started_at) = catch_up_started_at.take()
@@ -413,9 +433,37 @@ impl IndexerState {
         })
     }
 
-    fn report_signal_indexing(&self, signal: Signal, signal_indexing: SignalIndexing) {
-        self.indexing
-            .send_if_modified(|indexing| indexing.replace_signal(signal, signal_indexing));
+    fn report_signal_indexing(&mut self, signal: Signal, signal_indexing: SignalIndexing) {
+        match signal {
+            Signal::Logs => {
+                self.indexing.send_if_modified(|indexing| {
+                    replace_if_different(&mut indexing.logs, signal_indexing)
+                });
+            }
+            Signal::Spans => {
+                self.indexing.send_if_modified(|indexing| {
+                    replace_if_different(&mut indexing.spans, signal_indexing)
+                });
+            }
+            Signal::Metrics => match signal_indexing {
+                SignalIndexing::Starting => self.report_metrics_indexing(MetricsIndexing::Starting),
+                SignalIndexing::CatchingUp { indexed_percent } => {
+                    self.metric_summaries = MetricSummaries::WaitingForIndex;
+                    self.report_metrics_indexing(MetricsIndexing::CatchingUp { indexed_percent });
+                }
+                SignalIndexing::CaughtUp => {
+                    if matches!(self.metric_summaries, MetricSummaries::WaitingForIndex) {
+                        self.metric_summaries = MetricSummaries::Due;
+                    }
+                }
+            },
+        }
+    }
+
+    fn report_metrics_indexing(&self, metrics_indexing: MetricsIndexing) {
+        self.indexing.send_if_modified(|indexing| {
+            replace_if_different(&mut indexing.metrics, metrics_indexing)
+        });
     }
 
     fn select_retained_records<'a>(
@@ -512,10 +560,58 @@ impl IndexerState {
             .start_at();
         self.file
             .roll_up_next_due(indexed_until_at, oldest_point_at)
+            .and_then(|progress| {
+                self.follow_metric_summaries(progress, indexed_until_at)?;
+                Ok(progress)
+            })
             .unwrap_or_else(|error| {
                 tracing::error!("roll up the metrics: {error:#}");
+                self.finish_metric_summaries();
                 Progress::CaughtUp
             })
+    }
+
+    fn follow_metric_summaries(
+        &mut self,
+        rollup_progress: Progress,
+        indexed_until_at: i64,
+    ) -> anyhow::Result<()> {
+        let summarized_until_at = match rollup_progress {
+            Progress::MoreIsDue => self.file.read_saved_end_of_minutes()?,
+            Progress::CaughtUp => None,
+        };
+        let Some(summarized_until_at) = summarized_until_at.filter(|summarized_until_at| {
+            i128::from(indexed_until_at - summarized_until_at)
+                > MAX_LAG_OF_CAUGHT_UP_SUMMARIES.as_nanos().cast_signed()
+        }) else {
+            self.finish_metric_summaries();
+            return Ok(());
+        };
+        let first_summarized_until_at = match self.metric_summaries {
+            MetricSummaries::WaitingForIndex => return Ok(()),
+            MetricSummaries::CatchingUp {
+                first_summarized_until_at,
+            } => first_summarized_until_at,
+            MetricSummaries::Due | MetricSummaries::CaughtUp => summarized_until_at,
+        };
+        self.metric_summaries = MetricSummaries::CatchingUp {
+            first_summarized_until_at,
+        };
+        self.report_metrics_indexing(MetricsIndexing::Summarizing {
+            summarized_percent: measure_covered_percent(
+                first_summarized_until_at,
+                summarized_until_at,
+                indexed_until_at,
+            ),
+        });
+        Ok(())
+    }
+
+    fn finish_metric_summaries(&mut self) {
+        if !matches!(self.metric_summaries, MetricSummaries::WaitingForIndex) {
+            self.metric_summaries = MetricSummaries::CaughtUp;
+            self.report_metrics_indexing(MetricsIndexing::CaughtUp);
+        }
     }
 
     fn delete_next_past_retention(&mut self) -> Progress {
@@ -542,16 +638,16 @@ fn choose_resume_position(indexed_position: Option<Position>, oldest_retained_at
         .unwrap_or(oldest_retained_position)
 }
 
-fn measure_indexed_percent(
-    catch_up_first_received_at: i64,
-    indexed_received_at: i64,
-    journal_received_until: i64,
-) -> u8 {
-    let indexed_nanos = i128::from(indexed_received_at - catch_up_first_received_at);
-    let catch_up_nanos = i128::from(journal_received_until - catch_up_first_received_at).max(1);
+fn measure_covered_percent(started_from_at: i64, covered_until_at: i64, due_until_at: i64) -> u8 {
+    let covered_nanos = i128::from(covered_until_at - started_from_at);
+    let due_nanos = i128::from(due_until_at - started_from_at).max(1);
     // A catch-up that reached 100 % has caught up.
-    let indexed_percent = (indexed_nanos * 100 / catch_up_nanos).clamp(0, 99);
-    u8::try_from(indexed_percent).expect("a percent fits a u8")
+    let covered_percent = (covered_nanos * 100 / due_nanos).clamp(0, 99);
+    u8::try_from(covered_percent).expect("a percent fits a u8")
+}
+
+fn replace_if_different<T: Copy + PartialEq>(shown: &mut T, next: T) -> bool {
+    std::mem::replace(shown, next) != next
 }
 
 const fn signal_index(signal: Signal) -> usize {

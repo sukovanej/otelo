@@ -680,7 +680,7 @@ export interface components {
          */
         Indexing: {
             logs: components["schemas"]["SignalIndexing"];
-            metrics: components["schemas"]["SignalIndexing"];
+            metrics: components["schemas"]["MetricsIndexing"];
             spans: components["schemas"]["SignalIndexing"];
         };
         /** @description Percentiles of durations, in nanoseconds. */
@@ -892,6 +892,35 @@ export interface components {
              */
             truncated: boolean;
         };
+        /**
+         * @description How far the index has read the journal of the metrics, and summarized their
+         *     points by the minute.
+         */
+        MetricsIndexing: {
+            /** @enum {string} */
+            state: "starting";
+        } | {
+            /**
+             * Format: int32
+             * @description How much of what the journal received since the catch-up began
+             *     the index holds, from 0 to 99.
+             */
+            indexed_percent: number;
+            /** @enum {string} */
+            state: "catching_up";
+        } | {
+            /** @enum {string} */
+            state: "summarizing";
+            /**
+             * Format: int32
+             * @description How much of the time since the summarizing began the summaries
+             *     cover, from 0 to 99.
+             */
+            summarized_percent: number;
+        } | {
+            /** @enum {string} */
+            state: "caught_up";
+        };
         /** @description Percentiles of the values a histogram recorded. */
         Percentiles: {
             /** Format: double */
@@ -1028,7 +1057,7 @@ export interface components {
          * @enum {string}
          */
         Signal: "logs" | "spans" | "metrics";
-        /** @description How far the index has read the journal of one signal. */
+        /** @description How far the index has read the journal of the logs or the spans. */
         SignalIndexing: {
             /** @enum {string} */
             state: "starting";

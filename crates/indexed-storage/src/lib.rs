@@ -23,7 +23,7 @@ pub use histogram::{
 };
 pub use increase::{Increase, StepIncreases};
 pub use indexes::{IndexedAttribute, IndexedSignal};
-pub use indexing::{Indexing, SignalIndexing};
+pub use indexing::{Indexing, MetricsIndexing, SignalIndexing};
 pub use meters::{
     DURATION_BUCKET_BOUNDS_SECONDS, DurationCounts, FrameCounts, PipelineMeters, PipelineReading,
     RecordCounts, RequestCounts, SignalReading,
