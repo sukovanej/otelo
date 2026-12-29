@@ -65,8 +65,8 @@ export default function ServicePageResources(props: ServicePageResourcesProps) {
                 <span class="font-mono">{RESOURCE_METRIC_NAMES.cpuTime}</span>,{" "}
                 <span class="font-mono">{RESOURCE_METRIC_NAMES.memory}</span>, or{" "}
                 <span class="font-mono">{RESOURCE_METRIC_NAMES.cgroupMemory}</span> of{" "}
-                {props.service} in this range. It names them after the systemd unit or the launchd
-                job, so a service whose unit has another name has none.
+                {props.service} in this range. It names them after the systemd unit, so a service
+                whose unit has another name has none. A daemon on macOS sends none.
               </EmptyMessage>
             </Panel>
           </Match>

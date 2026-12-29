@@ -8,11 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- `otelo login` keeps the secret of a daemon in a file under `~/.config/otelo/secrets`, such as `https-otelo.example.com`, which only your user can read. It used the keyring of the OS before, and the CLI no longer reads that. Run `otelo login` once more for each daemon, then delete the old entries of the service `otelo` from the macOS Keychain or the Secret Service.
+- `otelo login` keeps the secret of a daemon in a file under `~/.config/otelo/secrets`, such as `https-otelo.example.com`. Only your user can read the file and list the directory. It used the keyring of the OS before, and the CLI no longer reads that. Run `otelo login` once more for each daemon, then delete the old entries of the service `otelo` from the macOS Keychain or the Secret Service.
 
 ### Removed
 
-- On macOS, `otelo serve` no longer collects the CPU, the memory, the disks, and the network of the machine, or the CPU and the memory of its services and of otelo itself. It still reports its storage and its pipeline. Linux collects everything as before.
+- On macOS, `otelo serve` no longer collects the CPU, the memory, the disks, and the network of the machine, or the CPU and the memory of its services and of otelo itself. Its telemetry has no `host.name` and no `host.id` there. It still reports its storage and its pipeline. Linux collects everything as before.
 
 ## [0.0.11](https://github.com/sukovanej/otelo/compare/v0.0.10...v0.0.11) - 2026-12-29
 

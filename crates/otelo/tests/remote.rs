@@ -198,6 +198,40 @@ fn login_makes_the_secret_readable_only_by_its_user() {
     assert_eq!(mode & 0o777, 0o600);
 }
 
+#[cfg(unix)]
+#[test]
+fn login_makes_the_directory_of_the_secrets_listable_only_by_its_user() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let config_dir = tempfile::tempdir().unwrap();
+    let output = run_otelo_with_stdin(
+        config_dir.path(),
+        &["login", "--daemon", "https://otelo.mudro.cz"],
+        "secret\n",
+    );
+    assert!(output.status.success(), "{}", read_stderr(&output));
+    let secrets_dir = config_dir.path().join("otelo/secrets");
+    let mode = std::fs::metadata(secrets_dir).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+}
+
+#[test]
+fn login_without_a_config_directory_fails_before_it_reads_the_secret() {
+    let output = Command::new(env!("CARGO_BIN_EXE_otelo"))
+        .args(["login", "--daemon", "https://otelo.mudro.cz"])
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("HOME")
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = read_stderr(&output);
+    assert!(
+        stderr.contains("neither XDG_CONFIG_HOME nor HOME"),
+        "{stderr}"
+    );
+}
+
 #[test]
 fn removing_the_last_remote_of_an_address_deletes_its_secret() {
     let config_dir = tempfile::tempdir().unwrap();

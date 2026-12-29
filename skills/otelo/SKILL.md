@@ -158,8 +158,9 @@ service in (mudro, caddy) AND kind = server
 ## Where telemetry comes from
 
 - The metrics of the machine and of otelo itself are under the service `otelo`. The metrics
-  of a service the OS runs are under the name of its systemd unit without `.service`, or its
-  launchd label. `resource.host.name` picks the machine.
+  of a service the OS runs are under the name of its systemd unit without `.service`.
+  `resource.host.name` picks the machine. A daemon on macOS sends none of these but the
+  storage and the pipeline of otelo.
 - otelo traces its own query API. Each request is a span named after its route, such as
   `GET /api/logs`, with one `SELECT` span per SQLite statement. Look there when otelo itself
   answers slowly.

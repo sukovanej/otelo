@@ -22,15 +22,20 @@ pub fn read_stored_secret(address: &DaemonAddress) -> anyhow::Result<Option<Stri
     }
 }
 
-pub fn write_stored_secret(address: &DaemonAddress, secret: &str) -> anyhow::Result<PathBuf> {
-    let secret_file = build_secret_file_path(&require_config_directory()?, address);
-    write_file_only_the_user_can_read(&secret_file, secret)
-        .with_context(|| format!("write {}", secret_file.display()))?;
-    Ok(secret_file)
+pub fn find_secret_file(address: &DaemonAddress) -> anyhow::Result<PathBuf> {
+    Ok(build_secret_file_path(
+        &require_config_directory()?,
+        address,
+    ))
+}
+
+pub fn write_secret_file(secret_file: &Path, secret: &str) -> anyhow::Result<()> {
+    write_file_only_the_user_can_read(secret_file, secret)
+        .with_context(|| format!("write {}", secret_file.display()))
 }
 
 pub fn delete_stored_secret(address: &DaemonAddress) -> anyhow::Result<bool> {
-    let secret_file = build_secret_file_path(&require_config_directory()?, address);
+    let secret_file = find_secret_file(address)?;
     match fs::remove_file(&secret_file) {
         Ok(()) => Ok(true),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -51,9 +56,17 @@ fn build_secret_file_path(config_directory: &Path, address: &DaemonAddress) -> P
 // A temporary file has the mode 0600 from the start, also when it replaces a file with a wider one.
 fn write_file_only_the_user_can_read(path: &Path, contents: &str) -> io::Result<()> {
     let directory = path.parent().unwrap_or_else(|| Path::new("."));
-    fs::create_dir_all(directory)?;
+    create_directory_only_the_user_can_list(directory)?;
     let mut temporary_file = NamedTempFile::new_in(directory)?;
     writeln!(temporary_file, "{contents}")?;
     temporary_file.persist(path)?;
     Ok(())
+}
+
+fn create_directory_only_the_user_can_list(directory: &Path) -> io::Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(directory)
 }

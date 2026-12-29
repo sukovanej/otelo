@@ -3,7 +3,7 @@ use std::io::{self, IsTerminal};
 use anyhow::{Context, bail, ensure};
 
 use super::client::DaemonArgs;
-use super::secret_file::{delete_stored_secret, write_stored_secret};
+use super::secret_file::{delete_stored_secret, find_secret_file, write_secret_file};
 
 #[derive(clap::Args)]
 pub struct LoginArgs {
@@ -19,8 +19,9 @@ pub struct LogoutArgs {
 
 pub fn store_daemon_secret(args: &LoginArgs) -> anyhow::Result<()> {
     let address = args.daemon.resolve_address()?;
+    let secret_file = find_secret_file(&address)?;
     let secret = read_secret(&format!("Secret of {address}: "))?;
-    let secret_file = write_stored_secret(&address, &secret)?;
+    write_secret_file(&secret_file, &secret)?;
     eprintln!("The secret of {address} is in {}.", secret_file.display());
     Ok(())
 }
