@@ -17,7 +17,7 @@ The installer puts `otelo` in `~/.local/bin`.
 - `otelo update --canary` replaces it with the newest build of `main`.
 - `otelo update` on a canary build goes back to the newest release, even when that release is older.
 
-The update reads the release from the GitHub API, downloads `otelo-<target>.tar.gz`, checks it against the `.sha256` file next to it, and renames the new binary over the old one. A daemon keeps running the old binary until its systemd unit or launchd job restarts it. The update refuses a binary that cargo, Homebrew, Nix, or a system package installed, and a build under `target/`. The `otelo-update` crate holds this code.
+The update reads the release from the GitHub API, downloads `otelo-<target>.tar.gz`, checks it against the `.sha256` file next to it, and renames the new binary over the old one. A daemon keeps running the old binary until its systemd unit restarts it. The update refuses a binary that cargo, Homebrew, Nix, or a system package installed, and a build under `target/`. The `otelo-update` crate holds this code.
 
 ## Versions
 
@@ -51,10 +51,20 @@ The task stops when `CHANGELOG.md` has no `## [0.0.2]` section. It sets the vers
 git tag v0.0.2 && git push origin v0.0.2
 ```
 
-The tag starts `.github/workflows/release.yml`. It builds the UI and the binary on each target, then publishes the archives, their digests, and `otelo-installer.sh` as a GitHub release.
+The tag starts `.github/workflows/release.yml`. It builds the UI and the binaries, then publishes the archives, their digests, and `otelo-installer.sh` as a GitHub release.
 
-[cargo-dist](https://axodotdev.github.io/cargo-dist/) generates `release.yml` from `[workspace.metadata.dist]` in `Cargo.toml` and `.github/build-setup.yml`. After a change to either, run `mise x -- dist generate` and commit the result. `mise` installs the cargo-dist version that the metadata names.
+[cargo-dist](https://axodotdev.github.io/cargo-dist/) generates `release.yml` from `[workspace.metadata.dist]` in `Cargo.toml`. After a change to it, run `mise x -- dist generate` and commit the result. `mise` installs the cargo-dist version that the metadata names.
+
+## Build
+
+One Linux job, `.github/workflows/build-archives.yml`, builds the archives of every target. The release and the canary call it, and a pull request that changes the dependencies, the toolchain, `mise.toml`, or `.github` runs it as a check. It runs `mise run build:archives`, which also works on a Mac.
+
+The task compiles with `cargo zigbuild`. zig is the C compiler and the linker, and brings the headers and the system library of macOS, so no Mac and no Apple SDK takes part. It has no Apple framework, so a dependency that links one, such as `security-framework`, breaks the build. The warning that `xcrun` finds no `MacOSX.sdk` is harmless.
+
+cargo-dist refuses to build for macOS from Linux, so it only makes the installer and the release. The job hands it the digests of the archives in `archives-dist-manifest.json`, and the installer checks them.
+
+The Linux binaries need glibc 2.35, the `min-glibc-version` in `Cargo.toml`. The Mac binary needs macOS 11, the `MACOSX_DEPLOYMENT_TARGET` of the task.
 
 ## Canary
 
-Each push to `main` starts `.github/workflows/canary.yml`. It builds the same archives with the canary version and replaces the prerelease `canary`, whose title is the version. `otelo update --canary` reads that title. A canary has no installer and no changelog section.
+Each push to `main` starts `.github/workflows/canary.yml`. It runs the same build with the canary version and replaces the prerelease `canary`, whose title is the version. `otelo update --canary` reads that title. A canary has no installer and no changelog section.
