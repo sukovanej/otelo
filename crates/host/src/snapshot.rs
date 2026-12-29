@@ -3,7 +3,7 @@ use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Snapshot {
-    pub cpu: Cpu,
+    pub cpu_ticks: CpuTicks,
     pub load_average: LoadAverage,
     pub memory: Memory,
     pub swap: Swap,
@@ -11,12 +11,6 @@ pub struct Snapshot {
     pub interfaces: Vec<Interface>,
     pub services: Services,
     pub otelo_process: ProcessUsage,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Cpu {
-    TicksByMode(CpuTicks),
-    Utilization(f64),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,19 +33,12 @@ pub struct LoadAverage {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Memory {
-    Meminfo {
-        total_bytes: u64,
-        free_bytes: u64,
-        cached_bytes: u64,
-        reclaimable_slab_bytes: u64,
-        buffers_bytes: u64,
-    },
-    UsedAndFree {
-        total_bytes: u64,
-        used_bytes: u64,
-        free_bytes: u64,
-    },
+pub struct Memory {
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+    pub cached_bytes: u64,
+    pub reclaimable_slab_bytes: u64,
+    pub buffers_bytes: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,11 +69,6 @@ pub enum Services {
         units: Vec<Unit>,
         otelo_unit_name: Option<String>,
     },
-    ProcessTrees {
-        jobs: Vec<LaunchdJob>,
-        processes: Vec<Process>,
-        otelo_pid: Pid,
-    },
     Unavailable,
 }
 
@@ -103,24 +85,8 @@ pub struct CgroupMemory {
     pub charged_bytes: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LaunchdJob {
-    pub label: String,
-    pub main_pid: Pid,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Process {
-    pub pid: Pid,
-    pub parent_pid: Option<Pid>,
-    pub usage: ProcessUsage,
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ProcessUsage {
     pub cpu_time: Duration,
     pub resident_bytes: u64,
 }
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Pid(pub u32);

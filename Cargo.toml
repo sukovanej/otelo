@@ -20,7 +20,6 @@ flate2 = "1"
 futures-util = { version = "0.3.34", default-features = false }
 insta = { version = "1.49", features = ["glob"] }
 jiff = "1.1.1"
-keyring = "4.2.0"
 opentelemetry = "0.33"
 opentelemetry-appender-tracing = "0.33"
 opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "logs", "http-proto", "reqwest-blocking-client", "internal-logs"] }
@@ -72,8 +71,11 @@ ci = "github"
 pr-run-mode = "skip"
 installers = ["shell"]
 targets = ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu", "x86_64-unknown-linux-gnu"]
-# `otelo` embeds `packages/app/dist` at compile time, so each build job builds the UI first.
-github-build-setup = "../build-setup.yml"
+# dist does not cross-compile to macOS, so one Linux job builds every target with zig instead.
+build-local-artifacts = false
+local-artifacts-jobs = ["./build-archives"]
+# `build:archives` links the Linux binaries against this version, and the installer checks for it.
+min-glibc-version = { "*" = "2.35" }
 install-path = "~/.local/bin"
 # `otelo update` replaces the binary itself.
 install-updater = false

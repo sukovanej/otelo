@@ -197,3 +197,49 @@ fn the_cli_sends_otelo_secret() {
     );
     stop_daemon(daemon, StopSignal::Term);
 }
+
+#[test]
+fn the_cli_sends_the_stored_secret_before_otelo_secret() {
+    let dir = tempfile::tempdir().unwrap();
+    let config_dir = tempfile::tempdir().unwrap();
+    let daemon = start_daemon(dir.path());
+    let secrets_dir = config_dir.path().join("otelo/secrets");
+    std::fs::create_dir_all(&secrets_dir).unwrap();
+    std::fs::write(
+        secrets_dir.join(format!("http-{}", daemon.api_addr.replace(':', "%3A"))),
+        &daemon.secret,
+    )
+    .unwrap();
+    let output = daemon
+        .otelo_command()
+        .env("XDG_CONFIG_HOME", config_dir.path())
+        .env("OTELO_SECRET", "WRONGSECRET")
+        .args(["services", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    stop_daemon(daemon, StopSignal::Term);
+}
+
+#[test]
+fn the_cli_sends_otelo_secret_without_a_home() {
+    let dir = tempfile::tempdir().unwrap();
+    let daemon = start_daemon(dir.path());
+    let output = daemon
+        .otelo_command()
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("HOME")
+        .args(["services", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    stop_daemon(daemon, StopSignal::Term);
+}

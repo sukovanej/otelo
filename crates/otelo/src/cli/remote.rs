@@ -8,7 +8,8 @@ use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
 
 use super::client::{OutputArgs, OutputFormat, print_json};
-use super::login::{StoredSecret, delete_stored_secret, read_stored_secret};
+use super::config_directory::require_config_directory;
+use super::secret_file::delete_stored_secret;
 use super::table::Table;
 
 #[derive(clap::Args)]
@@ -111,7 +112,7 @@ pub fn change_and_print_remotes(args: &RemoteArgs) -> anyhow::Result<()> {
                 },
             );
             write_remotes(&remotes_file, &remotes)?;
-            eprintln!("`otelo login --daemon {name}` stores its secret in the keyring.");
+            eprintln!("`otelo login --daemon {name}` stores its secret.");
         }
         RemoteCommand::Remove { name } => {
             let removed = remotes
@@ -121,9 +122,7 @@ pub fn change_and_print_remotes(args: &RemoteArgs) -> anyhow::Result<()> {
             let address_has_other_remote = remotes
                 .values()
                 .any(|remote| remote.address == removed.address);
-            if !address_has_other_remote
-                && matches!(read_stored_secret(&removed.address), StoredSecret::Found(_))
-            {
+            if !address_has_other_remote {
                 delete_stored_secret(&removed.address)?;
             }
         }
@@ -156,12 +155,7 @@ fn print_remotes(remotes: &Remotes, output_format: OutputFormat) -> anyhow::Resu
 }
 
 fn find_remotes_file() -> anyhow::Result<PathBuf> {
-    let config_dir = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|dir| !dir.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| Path::new(&home).join(".config")))
-        .context("find the config directory: neither XDG_CONFIG_HOME nor HOME is set")?;
-    Ok(config_dir.join("otelo").join("remote.json"))
+    Ok(require_config_directory()?.join("remote.json"))
 }
 
 fn read_remotes(remotes_file: &Path) -> anyhow::Result<Remotes> {

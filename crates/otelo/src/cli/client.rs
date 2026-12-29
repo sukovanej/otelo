@@ -10,8 +10,8 @@ use otelo_api::ErrorBody;
 use ureq::http::StatusCode;
 use ureq::http::header::AUTHORIZATION;
 
-use super::login::{StoredSecret, read_stored_secret};
 use super::remote::{DaemonAddress, read_remote};
+use super::secret_file::read_stored_secret;
 use crate::secret::{SECRET_VARIABLE, read_secret_variable};
 
 const MAX_RESPONSE_BYTES: u64 = 256 * 1024 * 1024;
@@ -33,7 +33,7 @@ pub struct Client {
 #[derive(clap::Args)]
 pub struct DaemonArgs {
     /// Address of the otelo daemon, or the name of a remote from `otelo remote list`. The CLI
-    /// sends the secret the keyring keeps for that address, or else `OTELO_SECRET`
+    /// sends the secret that `otelo login` stored for that address, or else `OTELO_SECRET`
     #[arg(
         long = "daemon",
         value_name = "DAEMON",
@@ -192,35 +192,21 @@ impl Client {
         daemon.read_json_response(response)
     }
 
-    // A command can send several requests, and each read of the keyring can ask the user.
     fn resolve_daemon(&self) -> anyhow::Result<&Daemon> {
         if let Some(daemon) = self.daemon.get() {
             return Ok(daemon);
         }
         let address = self.daemon_args.resolve_address()?;
         let login_command = self.daemon_args.describe_login_command();
-        let (secret, secret_advice) = match read_stored_secret(&address) {
-            StoredSecret::Found(secret) => (
-                Some(secret),
-                format!("`{login_command}` replaces the secret in the keyring"),
-            ),
-            StoredSecret::Missing => (
-                read_secret_variable(),
-                format!(
-                    "`{login_command}` stores the secret in the keyring, or set \
-                     {SECRET_VARIABLE} to it"
-                ),
-            ),
-            StoredSecret::KeyringUnavailable(error) => (
-                read_secret_variable(),
-                format!(
-                    "the keyring is unavailable ({error}), so set {SECRET_VARIABLE} to the secret"
-                ),
-            ),
+        let stored_secret = read_stored_secret(&address)?;
+        let secret_advice = if stored_secret.is_some() {
+            format!("`{login_command}` replaces the stored secret")
+        } else {
+            format!("`{login_command}` stores the secret, or set {SECRET_VARIABLE} to it")
         };
         let daemon = Daemon {
             url: address.to_string(),
-            secret,
+            secret: stored_secret.or_else(read_secret_variable),
             secret_advice,
         };
         Ok(self.daemon.get_or_init(|| daemon))

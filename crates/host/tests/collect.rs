@@ -16,17 +16,14 @@ fn newest_value(batch: &Batch, service: &str, name: &str) -> Option<f64> {
         })
 }
 
-#[test]
-fn reads_the_machine_the_test_runs_on() {
-    let host = HostIdentity::read_from_this_machine();
-    assert!(host.attributes().iter().any(|(key, _)| *key == "os.type"));
-    let mut collector = Collector::new(host).unwrap();
+fn collect_two_batches() -> [Batch; 2] {
+    let mut collector = Collector::new(HostIdentity::read_from_this_machine()).unwrap();
     let storage_size = StorageSize {
         journal_bytes: 3,
         telemetry_bytes: 1,
         state_bytes: 2,
     };
-    let mut collect_batch = |recorded_at| {
+    [1, 2].map(|recorded_at| {
         map_metrics_request(
             collector
                 .collect_request(
@@ -37,16 +34,31 @@ fn reads_the_machine_the_test_runs_on() {
                 .unwrap(),
         )
         .batch
-    };
-    let first_batch = collect_batch(1);
-    let second_batch = collect_batch(2);
-    for batch in [&first_batch, &second_batch] {
+    })
+}
+
+#[test]
+fn sends_the_size_of_the_storage_on_every_platform() {
+    let host = HostIdentity::read_from_this_machine();
+    assert!(host.attributes().iter().any(|(key, _)| *key == "os.type"));
+    for batch in &collect_two_batches() {
         assert_eq!(batch[0].resource.service, "otelo");
+        assert!(newest_value(batch, "otelo", "otelo.storage.size").is_some());
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn reads_the_machine_the_test_runs_on() {
+    let host = HostIdentity::read_from_this_machine();
+    assert!(host.attributes().iter().any(|(key, _)| *key == "host.name"));
+    let batches = collect_two_batches();
+    for batch in &batches {
         assert!(newest_value(batch, "otelo", "system.memory.limit").unwrap() > 0.0);
         assert!(newest_value(batch, "otelo", "process.memory.usage").unwrap() > 0.0);
         assert!(newest_value(batch, "otelo", "system.cpu.load_average.1m").is_some());
-        assert!(newest_value(batch, "otelo", "otelo.storage.size").is_some());
     }
-    let cpu_time = |batch| newest_value(batch, "otelo", "process.cpu.time").unwrap();
-    assert!(cpu_time(&second_batch) >= cpu_time(&first_batch));
+    let [first_cpu_time, second_cpu_time] =
+        batches.map(|batch| newest_value(&batch, "otelo", "process.cpu.time").unwrap());
+    assert!(second_cpu_time >= first_cpu_time);
 }

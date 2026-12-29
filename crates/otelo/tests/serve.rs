@@ -176,6 +176,15 @@ fn traces_itself() {
     assert_eq!(catch_ups.len(), 1, "{bodies:?}");
 }
 
+#[cfg(target_os = "linux")]
+const METRICS_OF_THE_FIRST_READING: &[(&str, &str)] = &[
+    ("otelo.storage.size", "updown"),
+    ("process.cpu.time", "counter"),
+    ("system.memory.limit", "updown"),
+];
+#[cfg(not(target_os = "linux"))]
+const METRICS_OF_THE_FIRST_READING: &[(&str, &str)] = &[("otelo.storage.size", "updown")];
+
 #[test]
 fn collects_the_metrics_of_its_host_when_it_starts() {
     let directory = tempfile::tempdir().unwrap();
@@ -202,7 +211,7 @@ fn collects_the_metrics_of_its_host_when_it_starts() {
                     .collect::<Result<Vec<_>, _>>()
             })
             .unwrap_or_default();
-        if rows.len() == 3 {
+        if rows.len() == METRICS_OF_THE_FIRST_READING.len() {
             break rows;
         }
         assert!(
@@ -217,14 +226,7 @@ fn collects_the_metrics_of_its_host_when_it_starts() {
         .iter()
         .map(|(name, kind, _)| (name.as_str(), kind.as_str()))
         .collect();
-    assert_eq!(
-        names_and_kinds,
-        [
-            ("otelo.storage.size", "updown"),
-            ("process.cpu.time", "counter"),
-            ("system.memory.limit", "updown"),
-        ]
-    );
+    assert_eq!(names_and_kinds, METRICS_OF_THE_FIRST_READING);
     let connection = rusqlite::Connection::open(&telemetry_file_path).unwrap();
     let resource_attributes: Vec<String> = connection
         .prepare("SELECT attributes FROM resources WHERE service = 'otelo'")

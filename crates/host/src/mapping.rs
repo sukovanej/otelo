@@ -1,5 +1,4 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::time::Duration;
+use std::collections::BTreeMap;
 
 use opentelemetry_proto::tonic::collector::metrics::v1::ExportMetricsServiceRequest;
 use opentelemetry_proto::tonic::metrics::v1::{
@@ -13,8 +12,7 @@ use otelo_query::Signal;
 
 use crate::identity::{HostIdentity, string_key_value};
 use crate::snapshot::{
-    Cpu, CpuTicks, Filesystem, Interface, LaunchdJob, Memory, Pid, Process, ProcessUsage, Services,
-    Snapshot, Unit,
+    CpuTicks, Filesystem, Interface, Memory, ProcessUsage, Services, Snapshot, Unit,
 };
 
 const OTELO_SERVICE_NAME: &str = "otelo";
@@ -38,42 +36,35 @@ const LOOPBACK_INTERFACE_NAMES: [&str; 2] = ["lo", "lo0"];
 pub struct SnapshotMapper {
     host: HostIdentity,
     previous_cpu_ticks: Option<CpuTicks>,
-    process_tree_cpu_by_job_label: HashMap<String, ProcessTreeCpu>,
-}
-
-// A sum over the live processes of a tree would fall when a child exits, and a reader takes a
-// counter that fell for one that started again. This total only grows.
-#[derive(Default)]
-struct ProcessTreeCpu {
-    total_cpu_time: Duration,
-    cpu_time_seen_by_pid: HashMap<Pid, Duration>,
 }
 
 impl SnapshotMapper {
     #[must_use]
-    pub fn new(host: HostIdentity) -> Self {
+    pub const fn new(host: HostIdentity) -> Self {
         Self {
             host,
             previous_cpu_ticks: None,
-            process_tree_cpu_by_job_label: HashMap::new(),
         }
     }
 
     pub fn map_snapshot_to_request(
         &mut self,
         recorded_at: i64,
-        snapshot: &Snapshot,
+        snapshot: Option<&Snapshot>,
         storage_size: Option<StorageSize>,
         pipeline: Option<&PipelineReading>,
     ) -> ExportMetricsServiceRequest {
         let mut otelo_metrics = TickMetrics::new(recorded_at);
-        self.push_cpu_utilization(&mut otelo_metrics, snapshot.cpu);
-        push_load_average(&mut otelo_metrics, snapshot);
-        push_memory(&mut otelo_metrics, snapshot.memory);
-        push_swap(&mut otelo_metrics, snapshot);
-        push_filesystems(&mut otelo_metrics, &snapshot.filesystems);
-        push_interfaces(&mut otelo_metrics, &snapshot.interfaces);
-        push_process_usage(&mut otelo_metrics, snapshot.otelo_process);
+        let service_metrics = snapshot.map_or_else(Vec::new, |snapshot| {
+            self.push_cpu_utilization(&mut otelo_metrics, snapshot.cpu_ticks);
+            push_load_average(&mut otelo_metrics, snapshot);
+            push_memory(&mut otelo_metrics, snapshot.memory);
+            push_swap(&mut otelo_metrics, snapshot);
+            push_filesystems(&mut otelo_metrics, &snapshot.filesystems);
+            push_interfaces(&mut otelo_metrics, &snapshot.interfaces);
+            push_process_usage(&mut otelo_metrics, snapshot.otelo_process);
+            map_services(recorded_at, &snapshot.services)
+        });
         if let Some(storage_size) = storage_size {
             push_storage_size(&mut otelo_metrics, storage_size);
         }
@@ -84,7 +75,7 @@ impl SnapshotMapper {
         }
         let mut resource_metrics =
             vec![self.resource_metrics_of_service(OTELO_SERVICE_NAME, otelo_metrics)];
-        for (service, tick_metrics) in self.map_services(recorded_at, &snapshot.services) {
+        for (service, tick_metrics) in service_metrics {
             resource_metrics.push(self.resource_metrics_of_service(&service, tick_metrics));
         }
         ExportMetricsServiceRequest { resource_metrics }
@@ -106,167 +97,51 @@ impl SnapshotMapper {
     }
 
     // The shares need two readings, so the first snapshot gives none.
-    fn push_cpu_utilization(&mut self, metrics: &mut TickMetrics, cpu: Cpu) {
-        match cpu {
-            Cpu::Utilization(share) => {
-                metrics.push_gauge("system.cpu.utilization", RATIO_UNIT, &[], share);
-            }
-            Cpu::TicksByMode(ticks) => {
-                let Some(previous_ticks) = self.previous_cpu_ticks.replace(ticks) else {
-                    return;
-                };
-                let ticks_since = |now: u64, before: u64| now.saturating_sub(before);
-                let ticks_by_mode = [
-                    ("user", ticks_since(ticks.user, previous_ticks.user)),
-                    ("nice", ticks_since(ticks.nice, previous_ticks.nice)),
-                    ("system", ticks_since(ticks.system, previous_ticks.system)),
-                    (
-                        "interrupt",
-                        ticks_since(ticks.irq, previous_ticks.irq)
-                            + ticks_since(ticks.softirq, previous_ticks.softirq),
-                    ),
-                    ("iowait", ticks_since(ticks.iowait, previous_ticks.iowait)),
-                    ("steal", ticks_since(ticks.steal, previous_ticks.steal)),
-                    ("idle", ticks_since(ticks.idle, previous_ticks.idle)),
-                ];
-                let all_ticks: u64 = ticks_by_mode.iter().map(|(_, ticks)| ticks).sum();
-                if all_ticks == 0 {
-                    return;
-                }
-                #[expect(clippy::cast_precision_loss, reason = "the ticks of 15 seconds")]
-                for (mode, mode_ticks) in ticks_by_mode {
-                    metrics.push_gauge(
-                        "system.cpu.utilization",
-                        RATIO_UNIT,
-                        &[("cpu.mode", mode)],
-                        mode_ticks as f64 / all_ticks as f64,
-                    );
-                }
-            }
+    fn push_cpu_utilization(&mut self, metrics: &mut TickMetrics, ticks: CpuTicks) {
+        let Some(previous_ticks) = self.previous_cpu_ticks.replace(ticks) else {
+            return;
+        };
+        let ticks_since = |now: u64, before: u64| now.saturating_sub(before);
+        let ticks_by_mode = [
+            ("user", ticks_since(ticks.user, previous_ticks.user)),
+            ("nice", ticks_since(ticks.nice, previous_ticks.nice)),
+            ("system", ticks_since(ticks.system, previous_ticks.system)),
+            (
+                "interrupt",
+                ticks_since(ticks.irq, previous_ticks.irq)
+                    + ticks_since(ticks.softirq, previous_ticks.softirq),
+            ),
+            ("iowait", ticks_since(ticks.iowait, previous_ticks.iowait)),
+            ("steal", ticks_since(ticks.steal, previous_ticks.steal)),
+            ("idle", ticks_since(ticks.idle, previous_ticks.idle)),
+        ];
+        let all_ticks: u64 = ticks_by_mode.iter().map(|(_, ticks)| ticks).sum();
+        if all_ticks == 0 {
+            return;
         }
-    }
-
-    fn map_services(
-        &mut self,
-        recorded_at: i64,
-        services: &Services,
-    ) -> Vec<(String, TickMetrics)> {
-        match services {
-            Services::Unavailable => Vec::new(),
-            Services::Cgroups {
-                units,
-                otelo_unit_name,
-            } => units
-                .iter()
-                .filter(|unit| otelo_unit_name.as_deref() != Some(unit.name.as_str()))
-                .map(|unit| (unit.name.clone(), metrics_of_unit(recorded_at, unit)))
-                .collect(),
-            Services::ProcessTrees {
-                jobs,
-                processes,
-                otelo_pid,
-            } => self.map_process_trees(recorded_at, jobs, processes, *otelo_pid),
-        }
-    }
-
-    fn map_process_trees(
-        &mut self,
-        recorded_at: i64,
-        jobs: &[LaunchdJob],
-        processes: &[Process],
-        otelo_pid: Pid,
-    ) -> Vec<(String, TickMetrics)> {
-        let process_trees = ProcessTrees::from_processes(processes);
-        let mut metrics_by_job_label = Vec::new();
-        let mut running_job_labels = HashSet::new();
-        for job in jobs {
-            let tree_processes = process_trees.collect_processes_under(job.main_pid);
-            if tree_processes.is_empty()
-                || tree_processes
-                    .iter()
-                    .any(|process| process.pid == otelo_pid)
-            {
-                continue;
-            }
-            running_job_labels.insert(job.label.as_str());
-            let tree_cpu_entry = self.process_tree_cpu_by_job_label.entry(job.label.clone());
-            let is_first_reading =
-                matches!(tree_cpu_entry, std::collections::hash_map::Entry::Vacant(_));
-            let tree_cpu = tree_cpu_entry.or_default();
-            let mut cpu_time_seen_by_pid = HashMap::new();
-            for process in &tree_processes {
-                let cpu_time = process.usage.cpu_time;
-                // A process the last reading did not have started after it, and so did one
-                // whose time fell: another process took its PID.
-                let gained_cpu_time = tree_cpu
-                    .cpu_time_seen_by_pid
-                    .get(&process.pid)
-                    .and_then(|&seen_cpu_time| cpu_time.checked_sub(seen_cpu_time))
-                    .unwrap_or(cpu_time);
-                if !is_first_reading {
-                    tree_cpu.total_cpu_time += gained_cpu_time;
-                }
-                cpu_time_seen_by_pid.insert(process.pid, cpu_time);
-            }
-            tree_cpu.cpu_time_seen_by_pid = cpu_time_seen_by_pid;
-            let mut metrics = TickMetrics::new(recorded_at);
-            push_process_usage(
-                &mut metrics,
-                ProcessUsage {
-                    cpu_time: tree_cpu.total_cpu_time,
-                    resident_bytes: tree_processes
-                        .iter()
-                        .map(|process| process.usage.resident_bytes)
-                        .sum(),
-                },
+        #[expect(clippy::cast_precision_loss, reason = "the ticks of 15 seconds")]
+        for (mode, mode_ticks) in ticks_by_mode {
+            metrics.push_gauge(
+                "system.cpu.utilization",
+                RATIO_UNIT,
+                &[("cpu.mode", mode)],
+                mode_ticks as f64 / all_ticks as f64,
             );
-            metrics_by_job_label.push((job.label.clone(), metrics));
         }
-        self.process_tree_cpu_by_job_label
-            .retain(|job_label, _| running_job_labels.contains(job_label.as_str()));
-        metrics_by_job_label
     }
 }
 
-struct ProcessTrees<'a> {
-    processes_by_pid: HashMap<Pid, &'a Process>,
-    child_pids_by_pid: HashMap<Pid, Vec<Pid>>,
-}
-
-impl<'a> ProcessTrees<'a> {
-    fn from_processes(processes: &'a [Process]) -> Self {
-        let mut child_pids_by_pid: HashMap<Pid, Vec<Pid>> = HashMap::new();
-        for process in processes {
-            if let Some(parent_pid) = process.parent_pid {
-                child_pids_by_pid
-                    .entry(parent_pid)
-                    .or_default()
-                    .push(process.pid);
-            }
-        }
-        Self {
-            processes_by_pid: processes
-                .iter()
-                .map(|process| (process.pid, process))
-                .collect(),
-            child_pids_by_pid,
-        }
-    }
-
-    fn collect_processes_under(&self, root_pid: Pid) -> Vec<&'a Process> {
-        let mut tree_processes = Vec::new();
-        let mut visited_pids = HashSet::new();
-        let mut pids_to_visit = vec![root_pid];
-        while let Some(pid) = pids_to_visit.pop() {
-            if !visited_pids.insert(pid) {
-                continue;
-            }
-            if let Some(process) = self.processes_by_pid.get(&pid) {
-                tree_processes.push(*process);
-                pids_to_visit.extend(self.child_pids_by_pid.get(&pid).into_iter().flatten());
-            }
-        }
-        tree_processes
+fn map_services(recorded_at: i64, services: &Services) -> Vec<(String, TickMetrics)> {
+    match services {
+        Services::Unavailable => Vec::new(),
+        Services::Cgroups {
+            units,
+            otelo_unit_name,
+        } => units
+            .iter()
+            .filter(|unit| otelo_unit_name.as_deref() != Some(unit.name.as_str()))
+            .map(|unit| (unit.name.clone(), metrics_of_unit(recorded_at, unit)))
+            .collect(),
     }
 }
 
@@ -397,40 +272,19 @@ fn push_load_average(metrics: &mut TickMetrics, snapshot: &Snapshot) {
 }
 
 fn push_memory(metrics: &mut TickMetrics, memory: Memory) {
-    let (limit_bytes, bytes_by_state) = match memory {
-        Memory::Meminfo {
-            total_bytes,
-            free_bytes,
-            cached_bytes,
-            reclaimable_slab_bytes,
-            buffers_bytes,
-        } => {
-            // The OpenTelemetry Collector counts the slab the kernel can give back as cache.
-            let cache_bytes = cached_bytes + reclaimable_slab_bytes;
-            let used_bytes = total_bytes
-                .saturating_sub(free_bytes)
-                .saturating_sub(cache_bytes)
-                .saturating_sub(buffers_bytes);
-            (
-                total_bytes,
-                vec![
-                    ("used", used_bytes),
-                    ("free", free_bytes),
-                    ("cached", cache_bytes),
-                    ("buffers", buffers_bytes),
-                ],
-            )
-        }
-        Memory::UsedAndFree {
-            total_bytes,
-            used_bytes,
-            free_bytes,
-        } => (
-            total_bytes,
-            vec![("used", used_bytes), ("free", free_bytes)],
-        ),
-    };
-    for (state, bytes) in bytes_by_state {
+    // The OpenTelemetry Collector counts the slab the kernel can give back as cache.
+    let cache_bytes = memory.cached_bytes + memory.reclaimable_slab_bytes;
+    let used_bytes = memory
+        .total_bytes
+        .saturating_sub(memory.free_bytes)
+        .saturating_sub(cache_bytes)
+        .saturating_sub(memory.buffers_bytes);
+    for (state, bytes) in [
+        ("used", used_bytes),
+        ("free", memory.free_bytes),
+        ("cached", cache_bytes),
+        ("buffers", memory.buffers_bytes),
+    ] {
         metrics.push_level(
             "system.memory.usage",
             BYTES_UNIT,
@@ -438,7 +292,7 @@ fn push_memory(metrics: &mut TickMetrics, memory: Memory) {
             bytes,
         );
     }
-    metrics.push_level("system.memory.limit", BYTES_UNIT, &[], limit_bytes);
+    metrics.push_level("system.memory.limit", BYTES_UNIT, &[], memory.total_bytes);
 }
 
 fn push_swap(metrics: &mut TickMetrics, snapshot: &Snapshot) {
@@ -457,38 +311,20 @@ fn push_swap(metrics: &mut TickMetrics, snapshot: &Snapshot) {
 }
 
 fn push_filesystems(metrics: &mut TickMetrics, filesystems: &[Filesystem]) {
-    // The volumes of one APFS container share its space, and every one of them reports the
-    // size and the free space of the container.
-    #[derive(PartialEq, Eq, PartialOrd, Ord)]
-    enum Disk<'a> {
-        Device(&'a str),
-        ApfsContainer {
-            total_bytes: u64,
-            available_bytes: u64,
-        },
-    }
-    let mut shortest_mounted_by_disk: BTreeMap<Disk, &Filesystem> = BTreeMap::new();
+    let mut shortest_mounted_by_device: BTreeMap<&str, &Filesystem> = BTreeMap::new();
     for filesystem in filesystems {
         let filesystem_type = filesystem.filesystem_type.as_str();
         if filesystem.total_bytes == 0 || FILESYSTEM_TYPES_WITHOUT_DISK.contains(&filesystem_type) {
             continue;
         }
-        let disk = if filesystem_type == "apfs" {
-            Disk::ApfsContainer {
-                total_bytes: filesystem.total_bytes,
-                available_bytes: filesystem.available_bytes,
-            }
-        } else {
-            Disk::Device(&filesystem.device)
-        };
         let mount_point_sort_key = |filesystem: &Filesystem| {
             (
                 filesystem.mount_point.as_os_str().len(),
                 filesystem.mount_point.clone(),
             )
         };
-        shortest_mounted_by_disk
-            .entry(disk)
+        shortest_mounted_by_device
+            .entry(&filesystem.device)
             .and_modify(|shortest_mounted| {
                 if mount_point_sort_key(filesystem) < mount_point_sort_key(shortest_mounted) {
                     *shortest_mounted = filesystem;
@@ -496,7 +332,8 @@ fn push_filesystems(metrics: &mut TickMetrics, filesystems: &[Filesystem]) {
             })
             .or_insert(filesystem);
     }
-    let mut shown_filesystems: Vec<&Filesystem> = shortest_mounted_by_disk.into_values().collect();
+    let mut shown_filesystems: Vec<&Filesystem> =
+        shortest_mounted_by_device.into_values().collect();
     shown_filesystems.sort_by(|a, b| a.mount_point.cmp(&b.mount_point));
     for filesystem in shown_filesystems {
         let mount_point = filesystem.mount_point.to_string_lossy();

@@ -1,0 +1,76 @@
+name: Build archives
+
+# `release.yml` and `canary.yml` call this. One Linux job builds the archives of every target.
+# A pull request that can break the build runs it too, such as one with a new dependency.
+on:
+  pull_request:
+    paths:
+      - .github/**
+      - "**/Cargo.toml"
+      - Cargo.lock
+      - mise.toml
+      - rust-toolchain.toml
+  workflow_call:
+    inputs:
+      # dist passes its plan to each job of `local-artifacts-jobs`.
+      plan:
+        type: string
+        required: false
+      version:
+        description: The version to build, or else the one in Cargo.toml
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the build of the push before it. The callers have groups of
+# their own.
+concurrency:
+  group: build-archives-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      # The first `rustc` installs the toolchain of rust-toolchain.toml, whose version keys the cache.
+      - run: rustc --version
+      # The cache holds the dependencies only, so the workspace crates build again in each run.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: archives
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The version changes only in this build. The workflow commits nothing.
+      - name: Set the version
+        if: ${{ inputs.version }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          perl -pi -e 's/^version = ".*"/version = "$ENV{VERSION}"/' Cargo.toml
+          cargo update --workspace --quiet
+      # The task installs zig and cargo-zigbuild, and GitHub limits downloads without a token.
+      - run: mise run build:archives
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      # dist reads each `*-dist-manifest.json`, and the installer checks the digests in this one.
+      - name: Write the digests for the installer
+        working-directory: target/archives
+        run: |
+          jq --null-input --raw-input '
+            [inputs | capture("^(?<sha256>[0-9a-f]{64}) \\*(?<name>.+)$")]
+            | {artifacts: (map({key: .name, value: {name, kind: "executable-zip", checksums: {sha256}}}) | from_entries)}
+          ' *.sha256 > archives-dist-manifest.json
+          # The installer skips the check of an archive whose digest is missing.
+          archives=(*.tar.gz)
+          test "$(jq '.artifacts | length' archives-dist-manifest.json)" -eq "${#archives[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          # `release.yml` downloads `artifacts-*`.
+          name: artifacts-build-archives
+          path: target/archives/
+          if-no-files-found: error
