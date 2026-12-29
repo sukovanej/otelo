@@ -272,7 +272,7 @@ The `otelo-host` crate reads the machine once when the daemon starts, and then e
 OpenTelemetry treats a host as a resource of its own and gives host metrics no service name. The `service` column needs one, so otelo names itself, as an app that reports the metrics of its host does:
 
 - The metrics of the machine and of otelo itself have the service `otelo`.
-- The metrics of a service have the name of its systemd unit without `.service`, or its launchd label. A unit named like the `service.name` its app sends puts these numbers next to the telemetry of the app.
+- The metrics of a service have the name of its systemd unit without `.service`. A unit named like the `service.name` its app sends puts these numbers next to the telemetry of the app.
 - Every resource carries `host.name`, `host.id`, `host.arch`, and `os.type`. A query finds the machine by `resource.host.name` and the `system.*` names, not by the service.
 
 | Metric | Kind | Unit | Attributes |
