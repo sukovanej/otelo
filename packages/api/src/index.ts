@@ -27,7 +27,6 @@ export type SeriesInfo = Schemas["SeriesInfo"];
 export type Service = Schemas["Service"];
 export type ServiceSummary = Schemas["ServiceSummary"];
 export type Signal = Schemas["Signal"];
-export type SignalIndexing = Schemas["SignalIndexing"];
 export type SpanBucket = Schemas["SpanBucket"];
 export type SpanGroup = Schemas["SpanGroup"];
 export type SpanGroupRank = Schemas["SpanGroupRank"];

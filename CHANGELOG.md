@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - On macOS, `otelo serve` no longer collects the CPU, the memory, the disks, and the network of the machine, or the CPU and the memory of its services and of otelo itself. Its telemetry has no `host.name` and no `host.id` there. It still reports its storage and its pipeline. Linux collects everything as before.
 
+### Fixed
+
+- After the daemon rebuilds its index, or was down for a while, metric charts over ranges longer than 6 hours could say "No series match" for up to a minute after the "Indexing the journal" bar went away. The daemon now summarizes the metrics as soon as it has indexed them, and the bar stays until that is done.
+
 ## [0.0.11](https://github.com/sukovanej/otelo/compare/v0.0.10...v0.0.11) - 2026-12-29
 
 ### Changed

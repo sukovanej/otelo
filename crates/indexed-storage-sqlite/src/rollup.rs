@@ -101,6 +101,10 @@ impl TelemetryFile {
         )
     }
 
+    pub fn read_saved_end_of_minutes(&self) -> anyhow::Result<Option<i64>> {
+        read_summarized_until(self.connection(), SummaryTable::Minute)
+    }
+
     fn read_minutes_summarized_until(&self, oldest_point_at: i64) -> anyhow::Result<Option<i64>> {
         let summarized_until = match read_summarized_until(self.connection(), SummaryTable::Minute)?
         {
